@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paraphrase meaning check</title>
+<meta name="claude:search" content="A tool for researchers that compares an original academic paragraph with a paraphrased version, for example one produced by a paraphrasing tool. It shows how much the meaning and the wording changed, lists must-fix and review issues such as altered claim strength, cause versus association, reversed direction, changed statistics, dropped citations and replaced technical terms, and shows word-level differences per sentence. Runs in the browser; text boxes on the left, a results panel with two gauges on the right.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1d1f22);--soft:light-dark(#f4f5f6,#232529);--ink:light-dark(#0b0b0c,#eceef1);--mute:light-dark(#5b5f66,#a2a7ae);--line:light-dark(#cfd2d7,#33363b);--acc:#ff4f00;--ok:light-dark(#0a7d45,#3ccf86);--warn:light-dark(#a35f00,#ffb547);--bad:light-dark(#c4001a,#ff5a6e);--z1:light-dark(#d6efe1,#173326);--z2:light-dark(#fbe7c8,#3a2c12);--z3:light-dark(#f8d3d3,#3d1a1d);--z0:light-dark(#e4e6ea,#2a2d31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:16px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:14px;font-size:15px}
+nav a{color:var(--mute);text-decoration:none;padding:6px 0}
+nav a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--acc)}
+h1{font-size:clamp(30px,3.6vw,44px);line-height:1.05;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:20px;line-height:1.2;margin:0 0 12px;font-weight:700}
+h3{font-size:16px;margin:18px 0 8px;font-weight:700}
+p{margin:0 0 10px}
+.lede{color:var(--mute);margin:0}
+.work{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;margin-top:20px;align-items:start}
+@media(max-width:999px){.work{grid-template-columns:minmax(0,1fr)}}
+.box{margin-bottom:14px}
+.lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+label{font-weight:500}
+.count{font-size:13px;color:var(--mute)}
+textarea{display:block;width:100%;min-height:200px;resize:vertical;font:16px/1.55 Geist,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+textarea::placeholder{color:var(--mute)}
+:is(textarea,button,summary,a):focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{min-height:44px;padding:0 16px;font:500 16px Geist,system-ui,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:0 24px}
+button.link{border:0;background:none;padding:0 8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+.ex{position:relative}
+.ex summary{list-style:none;min-height:44px;display:flex;align-items:center;padding:0 8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ex summary::-webkit-details-marker{display:none}
+.ex div{position:absolute;z-index:5;top:46px;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:4px;width:max-content;box-shadow:0 8px 24px rgb(0 0 0/.15)}
+.ex div button{border:0;text-align:left}
+.tagex{font-size:13px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+@media(min-width:1000px){.panel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.sum{font-size:21px;font-weight:700;line-height:1.25;margin:0 0 16px}
+.g{margin-bottom:14px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gh b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.gh span{font-weight:500}
+.gv{font-weight:700;font-size:15px}
+.track{position:relative;display:flex;height:12px;border-radius:6px;overflow:visible;margin:8px 0 4px}
+.track i{height:100%}
+.track i:first-child{border-radius:6px 0 0 6px}.track i:nth-last-child(2){border-radius:0 6px 6px 0}
+.ptr{position:absolute;top:-6px;width:4px;height:24px;margin-left:-2px;background:var(--acc);border-radius:2px;transition:left .5s cubic-bezier(.2,.8,.2,1)}
+@media(prefers-reduced-motion:reduce){.ptr{transition:none}}
+.gl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.tally{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 0;border-block:1px solid var(--line);margin:6px 0 4px}
+.tally b{font-variant-numeric:tabular-nums}
+.tally button{margin-left:auto}
+.iss{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.iss li{border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:6px;padding:10px 12px;background:var(--panel)}
+.iss.rev li{border-left-color:var(--warn)}
+.iss.ign li{border-left-color:var(--line);opacity:.7}
+.it{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.it b{font-size:15px}
+.it span{font-size:13px;color:var(--mute);white-space:nowrap}
+.ch{margin:4px 0 6px;overflow-wrap:anywhere}
+.ch s{color:var(--bad);text-decoration-thickness:1px}
+.ch .to{color:var(--ok);font-weight:500}
+.ch .gone{color:var(--mute);font-style:italic}
+.ch .arr{color:var(--mute);margin:0 6px}
+.nt{font-size:14px;color:var(--mute);margin:0 0 6px}
+.acts{display:flex;gap:6px}
+.empty{color:var(--mute);margin:0}
+.prog{height:6px;background:var(--z0);border-radius:3px;overflow:hidden;margin:10px 0 4px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.busy{opacity:.55;transition:opacity .2s}
+details.more{margin-top:14px}
+details.more summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;align-items:center}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:8px}
+.parts div{background:var(--panel);padding:10px 12px}
+.parts b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.parts span{font-size:13px;color:var(--mute)}
+.tbl{margin-top:28px}
+.key{font-size:14px;color:var(--mute);margin-bottom:10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:500;font-size:14px;color:var(--mute)}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+tr.flash td{background:color-mix(in srgb,var(--acc) 14%,var(--panel));transition:background .3s}
+del{color:var(--bad);text-decoration-thickness:1px;background:color-mix(in srgb,var(--bad) 8%,transparent)}
+ins{text-decoration:none;background:color-mix(in srgb,var(--ok) 20%,transparent);border-radius:2px}
+.tag{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:2px 4px 0 0}
+.tag.m{border-color:var(--bad)}.tag.r{border-color:var(--warn)}
+.note{font-size:14px;color:var(--mute);max-width:90ch;margin-top:24px}
+#dock{display:none}
+@media(max-width:999px){#dock.on{display:flex;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:9;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;min-height:52px;border-radius:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:500;box-shadow:0 6px 20px rgb(0 0 0/.25)}body{padding-bottom:76px}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(12px + 7.5em);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <nav><a href="../paraphraser/">Paraphraser</a><a href="../paraphrase-check/" aria-current="page">Meaning check</a></nav>
+  <h1>Paraphrase meaning check</h1>
+  <p class="lede">Did the paraphrasing tool keep your meaning? Paste both versions. Everything runs in your browser; nothing is uploaded. Need a paraphrase first? Try the <a href="../paraphraser/">paraphraser</a>.</p>
+
+  <div class="work">
+    <section aria-label="Your text">
+      <div class="box">
+        <div class="lab"><label for="a">Original</label><span class="count" id="ca"></span></div>
+        <textarea id="a" spellcheck="false" placeholder="Paste your original paragraph or abstract"></textarea>
+      </div>
+      <div class="box">
+        <div class="lab"><label for="b">Paraphrased version</label><span class="count" id="cb"></span></div>
+        <textarea id="b" spellcheck="false" placeholder="Paste the paraphrasing tool’s version"></textarea>
+      </div>
+      <div class="bar">
+        <button class="go" id="run" disabled>Check</button>
+        <button id="swap">Swap</button>
+        <button id="clear">Clear</button>
+        <details class="ex" id="exm"><summary>Try an example</summary><div>
+          <button id="ex1">Paraphrase that distorts the meaning</button>
+          <button id="ex2">Faithful paraphrase</button>
+        </div></details>
+        <span class="tagex" id="exnote">Made-up example: the study and citations are invented.</span>
+      </div>
+    </section>
+
+    <section class="panel" id="results" aria-live="polite">
+      <div id="load">
+        <p class="sum" id="lmsg">Loading the meaning model…</p>
+        <div class="prog"><i id="lbar"></i></div>
+        <p class="nt" id="lsub">About 23 MB, downloaded once and then cached by your browser.</p>
+      </div>
+      <div id="res" hidden>
+        <p class="sum" id="sum"></p>
+        <div class="g">
+          <div class="gh"><span>Meaning changed</span><b id="pct">–</b></div>
+          <div class="track"><i style="width:10%;background:var(--z1)"></i><i style="width:15%;background:var(--z2)"></i><i style="width:75%;background:var(--z3)"></i><em class="ptr" id="ptr"></em></div>
+          <div class="gl"><span>0 same meaning</span><span class="gv" id="vd"></span><span>100 unrelated</span></div>
+        </div>
+        <div class="g">
+          <div class="gh"><span>Wording changed</span><b id="wpct">–</b></div>
+          <div class="track"><i style="width:30%;background:var(--z2)"></i><i style="width:30%;background:var(--z0)"></i><i style="width:40%;background:var(--z1)"></i><em class="ptr" id="wptr"></em></div>
+          <div class="gl"><span>0 copied</span><span class="gv" id="wvd"></span><span>100 rewritten</span></div>
+        </div>
+        <div class="tally"><span id="tally"></span><button class="sm" id="copy">Copy report</button></div>
+        <div id="lists"></div>
+        <details class="more"><summary>Details</summary>
+          <div class="parts">
+            <div><b id="p1">–</b><span>Overall meaning similarity from the model</span></div>
+            <div><b id="p2">–</b><span>Original sentences with a close match</span></div>
+            <div><b id="p3">–</b><span>Paraphrase sentences with a close match</span></div>
+            <div><b id="p5">–</b><span>Longest run copied word for word</span></div>
+          </div>
+          <p class="nt" style="margin-top:10px">Meaning changed = the model’s sentence-by-sentence drift plus points for each open issue. Ignored issues add no points.</p>
+        </details>
+      </div>
+      <div id="emp" hidden><p class="sum">Paste both versions to see the result.</p><p class="empty">You’ll get a meaning score, a wording score and a list of what to fix. Or try an example.</p></div>
+    </section>
+  </div>
+
+  <section class="tbl" id="cmp" hidden>
+    <h2>Sentence by sentence</h2>
+    <p class="key">In each pair, <del>struck red</del> words were dropped from the original and <ins>green</ins> words were added by the paraphrase.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Original</th><th>Paraphrase</th><th>Drift</th><th>Issues</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <div class="note">
+    <p><b>How it works.</b> A small sentence model (all-MiniLM-L6-v2) compares the meaning of every sentence in both directions, so dropped and added content both count; long abstracts are scored sentence by sentence. Rule checks then look for changed claim strength (“suggests” vs “proves”), association turned into causation, reversed direction, changed statistics (p, n, β, CI, %), other numbers, dropped, added or moved citations, replaced technical terms, negations and scope (“all” vs “some”). Wording changed is the share of the paraphrase’s three-word sequences not found in the original.</p>
+    <p>Both scores are estimates: read the flagged sentences yourself, and use Ignore for false alarms. Your text is saved only in this browser so a reload doesn’t lose it; Clear removes it. A paraphrase of someone else’s work still needs its citation, and many journals and universities ask you to disclose paraphrasing or AI tools.</p>
+  </div>
+</div></main>
+
+<a id="dock" href="#results"><span id="dockt"></span><span>See issues ›</span></a>
+
+<script type="module">
+import { loadEmbedder, analyze, esc, splitS, wc, diff, drift, mband, today } from '../shared/check.js';
+{
+const $ = i => document.getElementById(i);
+const A = $('a'), B = $('b');
+const EX = {
+  distorted: ["In a cohort of 412 adults, higher daily step counts were associated with lower systolic blood pressure (Rao et al., 2021). The effect was modest (β = −0.18, p < 0.01) and was not significant in participants over 65. These findings suggest that regular walking may contribute to blood pressure control, although randomized trials are needed [14].",
+              "In a group of 412 adults, taking more daily steps caused a drop in systolic blood pressure. The effect was strong (β = −0.18, p < 0.05) in all age groups. These results prove that walking controls blood pressure, so further trials are unnecessary."],
+  faithful:  ["In a cohort of 412 adults, higher daily step counts were associated with lower systolic blood pressure (Rao et al., 2021). The effect was modest (β = −0.18, p < 0.01) and was not significant in participants over 65. These findings suggest that regular walking may contribute to blood pressure control, although randomized trials are needed [14].",
+              "Among 412 adults, a higher number of daily steps was associated with reduced systolic blood pressure (Rao et al., 2021). This effect was small (β = −0.18, p < 0.01) and did not reach significance in those older than 65. The results suggest that walking regularly may help to control blood pressure, but randomized trials are still required [14]."]
+};
+
+// ---------- saved state (this browser only) ----------
+const KEY = 'paraphrase-check:v1';
+let ignored = new Set(), isExample = false;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ a: A.value, b: B.value, ign: [...ignored], ex: isExample })); } catch {} };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { A.value = s.a || ''; B.value = s.b || ''; ignored = new Set(s.ign || []); isExample = !!s.ex; } else { [A.value, B.value] = EX.distorted; isExample = true; } } catch { [A.value, B.value] = EX.distorted; isExample = true; }
+
+// ---------- model ----------
+let ready = false;
+async function load(){
+  try {
+    await loadEmbedder((l, t) => { $('lbar').style.width = (100*l/t).toFixed(1) + '%'; $('lmsg').textContent = `Loading the meaning model… ${(l/1048576).toFixed(1)} of ${(t/1048576).toFixed(1)} MB`; });
+    ready = true; $('load').hidden = true; $('run').disabled = false;
+    check();
+  } catch (e) {
+    console.error(e);
+    $('lmsg').textContent = 'The meaning model didn’t load.';
+    $('lsub').textContent = location.protocol === 'file:' ? 'Opening the file directly doesn’t work. Open the page through its web address, or run python3 -m http.server in the site folder and open it from localhost.' : 'Reload the page to try again. (' + (e.message || e) + ')';
+  }
+}
+
+// ---------- comparison ----------
+let R = null; // last result: { base, issues, w, pSim, ab, ba, sa, sb }
+async function check(){
+  const ta = A.value.trim(), tb = B.value.trim();
+  if (!ready) return;
+  if (!ta || !tb) { R = null; show(); return; }
+  $('results').classList.add('busy'); $('run').disabled = true;
+  try {
+    R = await analyze(ta, tb);
+    show();
+  } catch (e) { console.error(e); $('lmsg').textContent = 'The comparison failed: ' + (e.message || e); $('load').hidden = false; }
+  $('results').classList.remove('busy'); $('run').disabled = false;
+}
+
+// ---------- rendering ----------
+function show(){
+  const has = !!R;
+  $('res').hidden = !has; $('emp').hidden = has || !ready; $('cmp').hidden = !has;
+  if (!has) { $('dock').classList.remove('on'); return; }
+  const open = R.issues.filter(x => !ignored.has(x.id)), ign = R.issues.filter(x => ignored.has(x.id));
+  const must = open.filter(x => !x.minor), rev = open.filter(x => x.minor);
+  const pct = Math.min(100, Math.round(R.base + open.reduce((a,x) => a + x.pts, 0)));
+  const b = mband(pct), w = R.w;
+  $('pct').textContent = pct + '%'; $('pct').className = b; $('ptr').style.left = pct + '%';
+  $('vd').textContent = b === 'ok' ? 'Meaning kept' : b === 'warn' ? 'Small shift' : 'Meaning changed'; $('vd').className = 'gv ' + b;
+  $('wpct').textContent = w.pct + '%'; $('wptr').style.left = w.pct + '%';
+  $('wvd').textContent = w.pct >= 60 ? 'Reworded' : w.pct >= 30 ? 'Partly reworded' : 'Too close'; $('wvd').className = 'gv ' + (w.pct >= 60 ? 'ok' : w.pct >= 30 ? '' : 'warn');
+  $('sum').textContent = b === 'bad' ? 'The meaning changed. Fix the issues below before you use it.'
+    : b === 'warn' ? (must.length ? 'Close, but fix the must-fix issues first.' : 'Close. Review the flagged changes.')
+    : (w.pct >= 60 ? 'Faithful and well reworded.' : w.pct >= 30 ? 'Faithful, partly reworded.' : 'Faithful, but almost the original wording: quote and cite it, or reword it further.');
+  $('tally').innerHTML = open.length ? `<b class="bad">${must.length}</b> must fix · <b class="warn">${rev.length}</b> to review${ign.length ? ` · ${ign.length} ignored` : ''}` : `No open issues${ign.length ? ` · ${ign.length} ignored` : ''}`;
+  const card = x => `<li><div class="it"><b>${esc(x.kind)}</b><span>${x.pts ? '+' + x.pts : ''}</span></div>
+    <div class="ch"><s>${esc(x.from)}</s><span class="arr">→</span><span class="${/^(missing|not in|on another|no negation|none|plain|neither|unstated)/.test(x.to) ? 'gone' : 'to'}">${esc(x.to)}</span></div>
+    ${x.note ? `<p class="nt">${esc(x.note)}</p>` : ''}
+    <div class="acts">${x.row ? `<button class="sm" data-show="${x.row}">Show sentence</button>` : ''}<button class="sm" data-ign="${esc(x.id)}">${ignored.has(x.id) ? 'Restore' : 'Ignore'}</button></div></li>`;
+  $('lists').innerHTML = (must.length ? `<h3>Must fix</h3><ul class="iss">${must.map(card).join('')}</ul>` : '')
+    + (rev.length ? `<h3>Review</h3><ul class="iss rev">${rev.map(card).join('')}</ul>` : '')
+    + (!open.length ? '<p class="empty" style="margin-top:12px">No changes found in claim strength, causation, direction, statistics, numbers, citations, terms, negation or scope.</p>' : '')
+    + (ign.length ? `<details class="more"><summary>Ignored (${ign.length})</summary><ul class="iss ign">${ign.map(card).join('')}</ul></details>` : '');
+  const kept = m => Math.round(100 * m.filter(x => x[1] >= 0.75).length / Math.max(1, m.length));
+  $('p1').textContent = Math.max(0, Math.round(R.pSim*100)) + '%'; $('p2').textContent = kept(R.ab) + '%'; $('p3').textContent = kept(R.ba) + '%'; $('p5').textContent = w.run + ' words';
+  const tagsFor = id => open.filter(x => x.row === id).map(x => `<span class="tag ${x.minor ? 'r' : 'm'}">${esc(x.kind)}</span>`).join('');
+  $('rows').innerHTML = R.sa.map((s, i) => { const [j, sim] = R.ab[i], d = Math.round(100*drift(sim));
+      if (sim < 0.55) return `<tr id="r${i}"><td><del>${esc(s)}</del></td><td class="empty">No matching sentence</td><td class="n bad">${d}%</td><td>${tagsFor('r'+i)}</td></tr>`;
+      const [x, y] = diff(s, R.sb[j]);
+      return `<tr id="r${i}"><td>${x}</td><td>${y}</td><td class="n ${mband(d)}">${d}%</td><td>${tagsFor('r'+i)}</td></tr>`; }).join('')
+    + R.sb.map((t, j) => R.ba[j][1] < 0.55 ? `<tr id="rb${j}"><td class="empty">Not in the original</td><td><ins>${esc(t)}</ins></td><td class="n bad">${Math.round(100*drift(R.ba[j][1]))}%</td><td>${tagsFor('rb'+j)}</td></tr>` : '').join('');
+  $('dockt').textContent = `Meaning ${pct}% · Wording ${w.pct}% · ${must.length} must fix`;
+  dockVis();
+}
+
+function report(){
+  if (!R) return '';
+  const open = R.issues.filter(x => !ignored.has(x.id)), ign = R.issues.filter(x => ignored.has(x.id));
+  const line = x => `- ${x.kind}: ${x.from} → ${x.to}`;
+  const must = open.filter(x => !x.minor), rev = open.filter(x => x.minor);
+  return [`Paraphrase meaning check, ${today()}`, `Meaning changed: ${$('pct').textContent} (${$('vd').textContent})`, `Wording changed: ${$('wpct').textContent} (${$('wvd').textContent}); longest run copied word for word: ${R.w.run} words`, '',
+    `Must fix (${must.length})`, ...(must.length ? must.map(line) : ['- none']), '', `Review (${rev.length})`, ...(rev.length ? rev.map(line) : ['- none']),
+    ...(ign.length ? ['', `Ignored (${ign.length})`, ...ign.map(line)] : []), '', 'Scores are estimates from a sentence model and rule checks; read the flagged sentences before relying on them.'].join('\n');
+}
+
+// ---------- events ----------
+const counts = () => { for (const [t, c] of [[A,'ca'],[B,'cb']]) { const n = wc(t.value); $(c).textContent = n ? `${n} words · ${splitS(t.value).length} sentences` : ''; } $('exnote').hidden = !isExample; };
+let timer;
+const changed = () => { isExample = false; counts(); save(); clearTimeout(timer); timer = setTimeout(check, 800); };
+A.addEventListener('input', changed); B.addEventListener('input', changed);
+$('run').addEventListener('click', check);
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') check(); if (e.key === 'Escape') $('exm').open = false; });
+$('swap').addEventListener('click', () => { [A.value, B.value] = [B.value, A.value]; counts(); save(); check(); });
+$('clear').addEventListener('click', () => { A.value = B.value = ''; ignored.clear(); isExample = false; counts(); try { localStorage.removeItem(KEY); } catch {} R = null; show(); A.focus(); });
+const ex = k => { [A.value, B.value] = EX[k]; isExample = true; $('exm').open = false; counts(); save(); check(); };
+$('ex1').addEventListener('click', () => ex('distorted'));
+$('ex2').addEventListener('click', () => ex('faithful'));
+document.addEventListener('click', e => { if (!$('exm').contains(e.target)) $('exm').open = false; });
+$('lists').addEventListener('click', e => {
+  const s = e.target.closest('[data-show]'), g = e.target.closest('[data-ign]');
+  if (s) { const tr = $(s.dataset.show); if (tr) { tr.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); tr.classList.add('flash'); setTimeout(() => tr.classList.remove('flash'), 1800); } }
+  if (g) { const id = g.dataset.ign; ignored.has(id) ? ignored.delete(id) : ignored.add(id); save(); show(); }
+});
+$('copy').addEventListener('click', async () => {
+  const txt = report(), btn = $('copy');
+  try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied'; }
+  catch { const t = document.createElement('textarea'); t.value = txt; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); btn.textContent = ok ? 'Copied' : 'Copy failed'; }
+  setTimeout(() => btn.textContent = 'Copy report', 1600);
+});
+let panelSeen = true;
+const dockVis = () => $('dock').classList.toggle('on', !!R && !panelSeen);
+const io = new IntersectionObserver(es => { panelSeen = es[0].isIntersecting; dockVis(); });
+io.observe($('results'));
+
+counts();
+load();
+}
+</script>
+</body>
+</html>

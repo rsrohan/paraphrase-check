@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Academic paraphraser</title>
+<meta name="claude:search" content="A free academic paraphraser that runs an AI language model inside the browser, so text is never uploaded. Paste a paragraph, choose how strongly to reword it and how many versions to write; citations, statistics, numbers and chosen terms are locked, and every version is checked for meaning and wording changes with issues listed. Text box and options on the left, version cards with scores on the right.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1d1f22);--soft:light-dark(#f4f5f6,#25282c);--ink:light-dark(#0b0b0c,#eceef1);--mute:light-dark(#5b5f66,#a2a7ae);--line:light-dark(#cfd2d7,#33363b);--acc:#ff4f00;--ok:light-dark(#0a7d45,#3ccf86);--warn:light-dark(#a35f00,#ffb547);--bad:light-dark(#c4001a,#ff5a6e);--z0:light-dark(#e4e6ea,#2a2d31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:14px;font-size:15px}
+nav a{color:var(--mute);text-decoration:none;padding:6px 0}
+nav a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--acc)}
+h1{font-size:clamp(30px,3.6vw,44px);line-height:1.05;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:16px;margin:0 0 6px;font-weight:700}
+p{margin:0 0 10px}
+.lede{color:var(--mute);margin:0}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+@media(max-width:999px){.work{grid-template-columns:minmax(0,1fr)}}
+.lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+label,legend{font-weight:500}
+.count{font-size:13px;color:var(--mute)}
+textarea,input[type=text],select{width:100%;font:16px/1.55 Geist,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+textarea{display:block;min-height:240px;resize:vertical}
+input[type=text],select{min-height:44px}
+::placeholder{color:var(--mute)}
+:is(textarea,input,select,button,a,summary):focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin:16px 0}
+@media(max-width:560px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opts .full{grid-column:1/-1}
+fieldset{border:0;margin:0;padding:0}
+legend{padding:0;margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg label{flex:1;font-weight:400;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 10px;border-left:1px solid var(--line)}
+.seg label:first-child span{border-left:0}
+.seg input:checked+span{background:var(--ink);color:var(--bg);font-weight:500}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:-3px}
+.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.locks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lock{font-size:13px;border:1px solid var(--line);background:var(--soft);border-radius:4px;padding:1px 7px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{min-height:44px;padding:0 16px;font:500 16px Geist,system-ui,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:0 24px}
+button.link{border:0;background:none;padding:0 8px;text-decoration:underline;text-underline-offset:3px}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+@media(min-width:1000px){.panel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.sum{font-size:21px;font-weight:700;line-height:1.25;margin:0 0 10px}
+.nt{font-size:14px;color:var(--mute)}
+.prog{height:6px;background:var(--z0);border-radius:3px;overflow:hidden;margin:10px 0 6px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.cards{display:grid;gap:14px}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:var(--panel)}
+.card.best{border:2px solid var(--ink)}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.badge{font-size:13px;font-weight:700;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 8px}
+.txt{white-space:pre-wrap;margin:0 0 12px;overflow-wrap:anywhere}
+.txt.live::after{content:"▍";color:var(--acc);animation:b 1s steps(2) infinite}
+@keyframes b{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.txt.live::after{animation:none}}
+.mt{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 0;border-block:1px solid var(--line);margin-bottom:10px}
+.mt div{display:flex;align-items:baseline;gap:8px}
+.mt b{font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
+.mt span{font-size:14px;color:var(--mute)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.iss{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px;font-size:14px}
+.iss li{padding-left:10px;border-left:3px solid var(--bad)}
+.iss li.r{border-left-color:var(--warn)}
+.iss s{color:var(--bad)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.note{font-size:14px;color:var(--mute);max-width:90ch;margin-top:24px}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <nav><a href="../paraphraser/" aria-current="page">Paraphraser</a><a href="../paraphrase-check/">Meaning check</a></nav>
+  <h1>Academic paraphraser</h1>
+  <p class="lede">Rewords your text with an AI model that runs in your browser, then checks every version for changes in meaning. Free, and nothing is uploaded.</p>
+
+  <div class="work">
+    <section aria-label="Your text and options">
+      <div class="lab"><label for="src">Your text</label><span class="count" id="cnt"></span></div>
+      <textarea id="src" spellcheck="false" placeholder="Paste a paragraph or abstract you wrote, or a source you will cite"></textarea>
+      <div class="opts">
+        <fieldset><legend>Rewording</legend><div class="seg">
+          <label><input type="radio" name="str" id="s-light" value="light"><span>Light</span></label>
+          <label><input type="radio" name="str" id="s-medium" value="medium" checked><span>Medium</span></label>
+          <label><input type="radio" name="str" id="s-strong" value="strong"><span>Strong</span></label>
+        </div></fieldset>
+        <fieldset><legend>Versions</legend><div class="seg">
+          <label><input type="radio" name="n" id="n1" value="1"><span>1</span></label>
+          <label><input type="radio" name="n" id="n2" value="2" checked><span>2</span></label>
+          <label><input type="radio" name="n" id="n3" value="3"><span>3</span></label>
+        </div></fieldset>
+        <div class="full">
+          <label for="keep">Keep these terms unchanged</label>
+          <input type="text" id="keep" placeholder="Separate with commas, e.g. systolic blood pressure, cohort">
+          <div class="hint">Citations, statistics and numbers are always locked. Locked in this text:</div>
+          <div class="locks" id="locks"></div>
+        </div>
+        <div class="full">
+          <label for="model">AI model</label>
+          <select id="model">
+            <option value="Qwen2.5-3B-Instruct">Better quality: Qwen 2.5 3B (about 2 GB download)</option>
+            <option value="Qwen2.5-1.5B-Instruct">Faster: Qwen 2.5 1.5B (about 1 GB download)</option>
+          </select>
+          <div class="hint">Downloaded once when you first paraphrase, then kept by your browser.</div>
+        </div>
+      </div>
+      <div class="bar">
+        <button class="go" id="go">Paraphrase</button>
+        <button id="stop" hidden>Stop</button>
+        <button class="link" id="ex">Try an example</button>
+      </div>
+    </section>
+
+    <section class="panel" id="out" aria-live="polite">
+      <div id="intro">
+        <p class="sum">Your versions appear here, each checked for meaning and wording.</p>
+        <p class="nt">The best version is marked. Use “Open in meaning check” to see every change sentence by sentence.</p>
+      </div>
+      <div id="load" hidden>
+        <p class="sum" id="lmsg">Preparing the AI model…</p>
+        <div class="prog"><i id="lbar"></i></div>
+        <p class="nt" id="lsub">The first time takes a few minutes, depending on your connection. Later visits start in seconds.</p>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+  </div>
+
+  <div class="note">
+    <p><b>How it works.</b> A small open AI model (Qwen 2.5) runs on your computer’s graphics chip through WebGPU, which needs a recent Chrome or Edge on a desktop or laptop. Citations, statistics, numbers and your locked terms are replaced with placeholders before the model sees the text, then put back. Each version is then checked with the <a href="../paraphrase-check/">meaning check</a>: claim strength, cause vs association, direction, statistics, citations, technical terms, negation and scope.</p>
+    <p>A small model makes mistakes that larger online tools make less often, so read every version before you use it. Rewording someone else’s work does not remove the need to cite it, and many journals and universities ask you to disclose the use of paraphrasing or AI tools.</p>
+  </div>
+</div></main>
+
+<script type="module">
+import { loadEmbedder, analyze, score, esc, words, wc, splitS, citeRe, statRe, mband } from '../shared/check.js';
+{
+const $ = i => document.getElementById(i);
+const SRC = $('src');
+const WEBLLM = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+const EXAMPLE = "In a cohort of 412 adults, higher daily step counts were associated with lower systolic blood pressure (Rao et al., 2021). The effect was modest (β = −0.18, p < 0.01) and was not significant in participants over 65. These findings suggest that regular walking may contribute to blood pressure control, although randomized trials are needed [14].";
+const STRENGTH = {
+  light: 'Change the word choice lightly and keep the sentence structure.',
+  medium: 'Reword clearly and vary the sentence structure where it reads naturally.',
+  strong: 'Rewrite thoroughly: restructure the sentences, change the order of clauses and use different vocabulary.'
+};
+const TEMPS = [0.6, 0.85, 1.0];
+
+// ---------- saved input (this browser only) ----------
+const KEY = 'paraphraser:v1';
+const val = name => document.querySelector(`input[name=${name}]:checked`).value;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ src: SRC.value, keep: $('keep').value, str: val('str'), n: val('n'), model: $('model').value })); } catch {} };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { SRC.value = s.src || ''; $('keep').value = s.keep || ''; $('s-' + s.str)?.click(); $('n' + s.n)?.click(); if (s.model) $('model').value = s.model; } } catch {}
+
+// ---------- locking: replace citations, statistics, numbers and kept terms with {{n}} ----------
+function protect(text, keep){
+  const spans = [], push = (re) => { for (const m of text.matchAll(re)) if (m[0].trim()) spans.push([m.index, m.index + m[0].length]); };
+  push(new RegExp(citeRe.source, 'g'));
+  push(new RegExp(statRe.source, 'gi'));
+  push(/\d+(?:[.,:/]\d+)*\s*%?/g);
+  for (const k of keep) push(new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'));
+  spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const map = [], parts = []; let at = 0;
+  for (const [a, b] of spans) { if (a < at) continue; parts.push(text.slice(at, a)); const v = text.slice(a, b).trimEnd(); map.push(v); parts.push(`{{${map.length}}}` + text.slice(a + v.length, b)); at = b; }
+  parts.push(text.slice(at));
+  return { masked: parts.join(''), map };
+}
+function restore(text, map){
+  const used = new Set();
+  const out = text.replace(/\{\{?\s*(\d+)\s*\}?\}/g, (m, n) => { const v = map[+n - 1]; if (v == null) return m; used.add(+n); return v; });
+  return { text: out, missing: map.filter((_, i) => !used.has(i + 1)) };
+}
+const keepList = () => $('keep').value.split(',').map(s => s.trim()).filter(Boolean);
+const showLocks = () => {
+  const { map } = protect(SRC.value, keepList());
+  const uniq = [...new Set(map)];
+  $('locks').innerHTML = uniq.length ? uniq.map(v => `<span class="lock">${esc(v)}</span>`).join('') : '<span class="hint">Nothing yet.</span>';
+  const n = wc(SRC.value); $('cnt').textContent = n ? `${n} words` : '';
+};
+
+// split long text into chunks of whole sentences (about 220 words), keeping paragraph breaks
+function chunks(masked){
+  const out = [];
+  masked.split(/\n\s*\n/).forEach((para, pi) => {
+    let cur = [], n = 0;
+    for (const s of splitS(para)) { const k = wc(s); if (n + k > 220 && cur.length) { out.push({ t: cur.join(' '), br: false }); cur = []; n = 0; } cur.push(s); n += k; }
+    if (cur.length) out.push({ t: cur.join(' '), br: false });
+    if (out.length) out[out.length - 1].br = true;
+  });
+  return out;
+}
+const clean = s => s.trim().replace(/^(here is|here's|sure)[^\n:]*:\s*/i, '').replace(/^["“](.*)["”]$/s, '$1').trim();
+
+// ---------- AI model (WebLLM) ----------
+let engine = null, engineId = '', busy = false, stopped = false;
+async function webgpu(){
+  if (!('gpu' in navigator)) return null;
+  try { return await navigator.gpu.requestAdapter(); } catch { return null; }
+}
+async function getEngine(){
+  if (window.__paraphraserTestEngine) return window.__paraphraserTestEngine;
+  const adapter = await webgpu();
+  if (!adapter) throw Object.assign(new Error('nogpu'), { nogpu: true });
+  const id = $('model').value + (adapter.features.has('shader-f16') ? '-q4f16_1-MLC' : '-q4f32_1-MLC');
+  if (engine && engineId === id) return engine;
+  $('load').hidden = false; $('lmsg').textContent = 'Preparing the AI model…'; $('lbar').style.width = '0';
+  const webllm = await import(WEBLLM);
+  const cb = r => { $('lbar').style.width = Math.round(100 * (r.progress || 0)) + '%'; $('lmsg').textContent = (r.progress || 0) < 1 ? `Downloading the AI model… ${Math.round(100 * (r.progress || 0))}%` : 'Starting the AI model…'; };
+  if (engine) { engine.setInitProgressCallback?.(cb); await engine.reload(id); }
+  else engine = await webllm.CreateMLCEngine(id, { initProgressCallback: cb });
+  engineId = id; $('load').hidden = true;
+  return engine;
+}
+
+// ---------- paraphrasing ----------
+let results = [];
+async function run(){
+  const src = SRC.value.trim();
+  if (!src || busy) { if (!src) SRC.focus(); return; }
+  busy = true; stopped = false; save();
+  $('go').disabled = true; $('stop').hidden = false; $('intro').hidden = true; $('cards').innerHTML = ''; results = [];
+  try {
+    const eng = await getEngine();
+    loadEmbedder().catch(() => {});
+    const { masked, map } = protect(src, keepList());
+    const parts = chunks(masked), n = +val('n'), str = val('str');
+    const system = `You are an expert academic editor. Paraphrase the text the user sends for use in a research paper.
+Rules:
+- Keep exactly the same meaning and every claim. Add nothing and leave nothing out.
+- Keep the strength of every claim: do not turn "suggests" into "shows" or "proves", or "may" into "does".
+- Keep associations as associations and causes as causes.
+- Keep every negation, limitation and condition.
+- Placeholders such as {{1}} stand for numbers, statistics, citations and fixed terms. Copy each one exactly, once, where it belongs.
+- Use formal academic English. ${STRENGTH[str]}
+- Reply with the paraphrased text only, with no introduction or notes.`;
+    for (let v = 0; v < n && !stopped; v++) {
+      const card = document.createElement('article'); card.className = 'card'; card.innerHTML = `<div class="ch"><h3>Version ${v + 1}</h3><span class="nt">Writing…</span></div><p class="txt live"></p>`;
+      $('cards').append(card);
+      const txtEl = card.querySelector('.txt'); let full = '';
+      for (const part of parts) {
+        if (stopped) break;
+        let got = '';
+        const stream = await eng.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: part.t }], temperature: TEMPS[v], top_p: 0.9, stream: true, max_tokens: 1024 });
+        for await (const c of stream) { got += c.choices[0]?.delta?.content || ''; txtEl.textContent = restore(full + clean(got), map).text; }
+        full += clean(got) + (part.br ? '\n\n' : ' ');
+      }
+      txtEl.classList.remove('live');
+      const { text, missing } = restore(full.trim(), map);
+      txtEl.textContent = text;
+      if (stopped && !text) { card.remove(); break; }
+      card.querySelector('.ch .nt').textContent = 'Checking…';
+      const r = { v, text, missing, card, R: null };
+      results.push(r);
+      try { await loadEmbedder(); r.R = await analyze(src, text); } catch (e) { console.error(e); }
+      paint(r);
+    }
+    rank();
+  } catch (e) {
+    console.error(e);
+    $('load').hidden = true;
+    const box = document.createElement('div');
+    box.innerHTML = e.nogpu
+      ? `<p class="sum">This browser can’t run the AI model.</p><p class="nt">It needs WebGPU: use a recent Chrome or Edge on a desktop or laptop. You can still use the <a href="../paraphrase-check/">meaning check</a> here to test a paraphrase from another tool.</p>`
+      : `<p class="sum">Something went wrong.</p><p class="nt">${esc(e.message || String(e))}. Reload the page and try again; if it keeps happening, try the faster model.</p>`;
+    $('cards').append(box);
+  }
+  busy = false; $('go').disabled = false; $('stop').hidden = true;
+}
+
+function paint(r){
+  const { R, card } = r;
+  const head = card.querySelector('.ch'), body = document.createElement('div');
+  if (!R) { head.querySelector('.nt').textContent = 'Not checked'; }
+  else {
+    const pct = score(R), must = R.issues.filter(x => !x.minor), rev = R.issues.filter(x => x.minor);
+    r.pct = pct; r.wpct = R.w.pct; r.must = must.length;
+    head.querySelector('.nt').textContent = must.length ? `${must.length} must fix` : rev.length ? `${rev.length} to review` : 'No issues found';
+    const wcls = R.w.pct >= 60 ? 'ok' : R.w.pct >= 30 ? '' : 'warn';
+    body.innerHTML = `<div class="mt"><div><b class="${mband(pct)}">${pct}%</b><span>meaning changed</span></div><div><b class="${wcls}">${R.w.pct}%</b><span>wording changed</span></div></div>`
+      + (r.missing.length ? `<ul class="iss"><li>Locked item dropped by the model: ${r.missing.map(esc).join(', ')}</li></ul>` : '')
+      + (must.length || rev.length ? `<ul class="iss">${[...must, ...rev].slice(0, 6).map(x => `<li class="${x.minor ? 'r' : ''}"><b>${esc(x.kind)}:</b> <s>${esc(x.from)}</s> → ${esc(x.to)}</li>`).join('')}${must.length + rev.length > 6 ? `<li class="r">and ${must.length + rev.length - 6} more in the meaning check</li>` : ''}</ul>` : '');
+  }
+  body.insertAdjacentHTML('beforeend', `<div class="acts"><button class="sm" data-copy>Copy</button><button class="sm" data-open>Open in meaning check</button><button class="sm" data-again>Paraphrase this version again</button></div>`);
+  card.append(body);
+  body.querySelector('[data-copy]').addEventListener('click', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(r.text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => b.textContent = 'Copy', 1500); });
+  body.querySelector('[data-open]').addEventListener('click', () => { try { localStorage.setItem('paraphrase-check:v1', JSON.stringify({ a: SRC.value.trim(), b: r.text, ign: [], ex: false })); } catch {} location.href = '../paraphrase-check/'; });
+  body.querySelector('[data-again]').addEventListener('click', () => { SRC.value = r.text; showLocks(); save(); scrollTo({ top: 0, behavior: 'smooth' }); });
+}
+function rank(){
+  const ok = results.filter(r => r.R && r.text);
+  if (ok.length < 2) return;
+  ok.sort((a, b) => (a.must - b.must) || (a.pct - b.pct) || (b.wpct - a.wpct));
+  ok.forEach(r => $('cards').append(r.card));
+  ok[0].card.classList.add('best');
+  ok[0].card.querySelector('.ch h3').insertAdjacentHTML('afterend', '<span class="badge">Best match</span>');
+}
+
+// ---------- events ----------
+let t;
+SRC.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { showLocks(); save(); }, 250); });
+$('keep').addEventListener('input', () => { showLocks(); save(); });
+document.querySelectorAll('input[type=radio], #model').forEach(e => e.addEventListener('change', save));
+$('go').addEventListener('click', run);
+$('stop').addEventListener('click', () => { stopped = true; try { engine?.interruptGenerate(); } catch {} });
+$('ex').addEventListener('click', () => { SRC.value = EXAMPLE; $('keep').value = 'systolic blood pressure'; showLocks(); save(); });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run(); });
+showLocks();
+webgpu().then(a => { if (!a && !window.__paraphraserTestEngine) $('intro').innerHTML = `<p class="sum">This browser can’t run the AI model.</p><p class="nt">The paraphraser needs WebGPU: use a recent Chrome or Edge on a desktop or laptop. The <a href="../paraphrase-check/">meaning check</a> works in any browser.</p>`; });
+}
+</script>
+</body>
+</html>

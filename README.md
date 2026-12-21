@@ -1,14 +1,11 @@
-# Paraphrase meaning check
+# Research writing tools
 
-For research scholars checking text rewritten by a paraphrasing tool. Paste the original paragraph and the paraphrase; the page shows two scores:
+Served at https://rsrohan.github.io/
 
-- **Meaning changed** (0% = same claims, 100% = unrelated; lower is better)
-- **Wording changed** (share of the paraphrase's three-word sequences not taken from the original; higher means more rewritten), with the longest run copied word for word
+- **/paraphraser/** – academic paraphraser. Runs Qwen 2.5 (3B or 1.5B) in the browser through WebLLM 0.2.89 and WebGPU; the model is downloaded from Hugging Face on first use and cached by the browser. Citations, statistics, numbers and user-locked terms are replaced with `{{n}}` placeholders before the model sees the text and restored afterwards. Every version is scored with the meaning check.
+- **/paraphrase-check/** – paste an original and a paraphrase; shows meaning changed and wording changed, lists must-fix and review issues (claim strength, cause vs association, direction, statistics, numbers, citations, technical terms, negation, scope) and a word-level sentence comparison.
+- **/shared/** – `check.js` (the rules, used by both pages), Transformers.js 2.17.2 and the `Xenova/all-MiniLM-L6-v2` sentence model, served from this repo so text never leaves the browser.
 
-It flags the edits that distort research claims: claim strength ("suggests" vs "shows" vs "proves"), association vs causation, reversed direction ("increased" vs "decreased"), changed statistics (p, n, β, CI, %; including < vs >), other numbers, dropped/added/moved citations ([12], (Rao et al., 2021)), replaced technical terms, negations, scope ("all" vs "some"), and dropped or added sentences. Long abstracts are scored sentence by sentence, so nothing is cut off.
+Run locally: `python3 -m http.server` in this folder, then open http://localhost:8000/ (opening the HTML files directly does not work).
 
-Everything runs in the browser: the sentence model (`Xenova/all-MiniLM-L6-v2`, quantized) and Transformers.js 2.17.2 are shipped in this repo, so pasted text is never sent anywhere.
-
-Run locally: `python3 -m http.server` in this folder, then open http://localhost:8000 (opening `index.html` as a file does not work).
-
-Both scores are estimates; read the flagged lines yourself. A paraphrase of someone else's work still needs its citation.
+Both tools give estimates; read the results yourself. Paraphrased work from another author still needs its citation.
