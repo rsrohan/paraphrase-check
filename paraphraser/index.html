@@ -78,6 +78,13 @@ button:disabled{opacity:.5;cursor:default}
 .iss li.r{border-left-color:var(--warn)}
 .iss s{color:var(--bad)}
 .acts{display:flex;flex-wrap:wrap;gap:6px}
+.local{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 14px}
+.local summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+.local p{font-size:15px;margin:8px 0}
+.cmd{display:flex;gap:8px;align-items:flex-start;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.cmd code{flex:1;font:13px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.lstat{font-weight:500}
+.lstat:empty{display:none}
 .note{font-size:14px;color:var(--mute);max-width:90ch;margin-top:24px}
 </style>
 </head>
@@ -112,9 +119,18 @@ button:disabled{opacity:.5;cursor:default}
           <label for="model">AI model</label>
           <select id="model">
             <option value="Qwen2.5-3B-Instruct">Better quality: Qwen 2.5 3B (about 2 GB download)</option>
-            <option value="Qwen2.5-1.5B-Instruct">Faster: Qwen 2.5 1.5B (about 1 GB download)</option>
+            <option value="Qwen2.5-1.5B-Instruct">Faster: Qwen 2.5 1.5B (about 1 GB; misplaces figures more often)</option>
           </select>
           <div class="hint">Downloaded once when you first paraphrase, then kept by your browser.</div>
+          <details class="local" id="local"><summary>Slow download? Load the model from your computer</summary>
+            <p>Some networks are slow to the model host in the browser. A terminal can download the model with several connections at once, often far faster.</p>
+            <p><b>1.</b> In Terminal (Mac or Linux), run:</p>
+            <div class="cmd"><code id="cmd"></code><button class="sm" id="cmdcopy">Copy</button></div>
+            <p><b>2.</b> When it finishes, choose the folder it made in Downloads:</p>
+            <button id="pick">Choose model folder</button><input type="file" id="dir" webkitdirectory multiple hidden>
+            <p class="hint">Chrome asks whether to “upload” the files: they stay on your computer, and the page only copies them into your browser’s storage. Afterwards you can delete the folder.</p>
+            <p class="lstat" id="lstat" role="status"></p>
+          </details>
         </div>
       </div>
       <div class="bar">
@@ -145,17 +161,23 @@ button:disabled{opacity:.5;cursor:default}
 </div></main>
 
 <script type="module">
-import { loadEmbedder, analyze, score, esc, words, wc, splitS, citeRe, statRe, mband } from '../shared/check.js';
+import { loadEmbedder, analyze, score, esc, words, wc, splitS, citeRe, statRe, mband, wording } from '../shared/check.js';
 {
 const $ = i => document.getElementById(i);
 const SRC = $('src');
 const WEBLLM = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
 const EXAMPLE = "In a cohort of 412 adults, higher daily step counts were associated with lower systolic blood pressure (Rao et al., 2021). The effect was modest (β = −0.18, p < 0.01) and was not significant in participants over 65. These findings suggest that regular walking may contribute to blood pressure control, although randomized trials are needed [14].";
 const STRENGTH = {
-  light: 'Change the word choice lightly and keep the sentence structure.',
-  medium: 'Reword clearly and vary the sentence structure where it reads naturally.',
-  strong: 'Rewrite thoroughly: restructure the sentences, change the order of clauses and use different vocabulary.'
+  light: 'Change the word choice and phrasing, keeping the order of the sentences.',
+  medium: 'Use different words and a different sentence structure from the original. Do not copy any run of more than four words, except placeholders and technical terms.',
+  strong: 'Rewrite thoroughly: restructure every sentence, reorder clauses, combine or split sentences where natural, and use different vocabulary. Do not copy any run of more than three words, except placeholders and technical terms.'
 };
+const MIN_WORDING = { light: 0, medium: 40, strong: 55 };
+// one worked example: small models follow an example better than rules alone
+const SHOT = [
+  { role: 'user', content: 'Participants who slept less than {{1}} hours reported higher stress scores ({{2}}), although the difference was not significant after adjustment for age {{3}}.' },
+  { role: 'assistant', content: 'Higher stress scores were reported by participants sleeping under {{1}} hours ({{2}}); once age was taken into account, however, this difference was no longer significant {{3}}.' }
+];
 const TEMPS = [0.6, 0.85, 1.0];
 
 // ---------- saved input (this browser only) ----------
@@ -209,17 +231,30 @@ async function webgpu(){
   if (!('gpu' in navigator)) return null;
   try { return await navigator.gpu.requestAdapter(); } catch { return null; }
 }
+// a model folder chosen on this computer: WebLLM's requests are answered from these files
+let local = null; // { id, base, files: Map(file name -> File), wasm }
+const LIBS = { 'Qwen2-1.5B-Instruct': 'Qwen2.5-1.5B-Instruct', 'Qwen2.5-3B-Instruct': 'Qwen2.5-3B-Instruct' };
+function localFor(url){
+  if (!local) return null;
+  const u = String(url).split('?')[0];
+  if (u.includes('/resolve/main/')) return u.includes('/' + local.id + '/') ? local.files.get(decodeURIComponent(u.split('/resolve/main/')[1])) || null : null;
+  const name = decodeURIComponent(u.split('/').pop());
+  return name === local.wasm ? local.files.get(name) : null;
+}
 async function getEngine(){
   if (window.__paraphraserTestEngine) return window.__paraphraserTestEngine;
   const adapter = await webgpu();
   if (!adapter) throw Object.assign(new Error('nogpu'), { nogpu: true });
-  const id = $('model').value + (adapter.features.has('shader-f16') ? '-q4f16_1-MLC' : '-q4f32_1-MLC');
+  const fromDisk = !!local && local.base === $('model').value;
+  const id = fromDisk ? local.id : $('model').value + (adapter.features.has('shader-f16') ? '-q4f16_1-MLC' : '-q4f32_1-MLC');
   if (engine && engineId === id) return engine;
   $('load').hidden = false; $('lmsg').textContent = 'Preparing the AI model…'; $('lbar').style.width = '0'; $('lsub').textContent = 'The first time takes a few minutes, depending on your connection. Later visits start in seconds.';
   const webllm = await import(WEBLLM);
   const t0 = Date.now(); let last = '';
   const tick = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); $('lsub').textContent = `${last ? last + ' · ' : ''}${Math.floor(sec / 60)} min ${sec % 60} s so far. The bar moves each time a piece of about 30 MB finishes.`; }, 1000);
-  const cb = r => { if (r.text) last = r.text.replace(/\.$/, ''); $('lbar').style.width = Math.round(100 * (r.progress || 0)) + '%'; $('lmsg').textContent = (r.progress || 0) < 1 ? `Downloading the AI model… ${Math.round(100 * (r.progress || 0))}%` : 'Starting the AI model…'; };
+  const cb = r => { if (r.text) last = r.text.replace(/\.$/, ''); $('lbar').style.width = Math.round(100 * (r.progress || 0)) + '%'; $('lmsg').textContent = (r.progress || 0) < 1 ? `${fromDisk ? 'Loading the AI model from your folder' : 'Downloading the AI model'}… ${Math.round(100 * (r.progress || 0))}%` : 'Starting the AI model…'; };
+  const realFetch = window.fetch;
+  if (fromDisk) window.fetch = (input, init) => { const f = localFor(typeof input === 'string' ? input : input.url); return f ? Promise.resolve(new Response(f, { headers: { 'Content-Type': f.name.endsWith('.json') ? 'application/json' : f.name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', 'Content-Length': String(f.size) } })) : realFetch(input, init); };
   // IndexedDB storage: the default Cache API store fails a whole file on any network hiccup.
   const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: 'indexeddb' };
   for (let attempt = 1; ; attempt++) {
@@ -229,11 +264,12 @@ async function getEngine(){
       break;
     } catch (e) {
       const net = /network|fetch|load failed|cache/i.test(e.message || '');
-      if (!net || attempt >= 3) { clearInterval(tick); throw Object.assign(e, { net }); }
+      if (!net || attempt >= 3 || fromDisk) { clearInterval(tick); window.fetch = realFetch; throw Object.assign(e, { net: net && !fromDisk }); }
       $('lmsg').textContent = `The download was interrupted. Retrying (${attempt + 1} of 3)…`;
       await new Promise(r => setTimeout(r, 2000 * attempt));
     }
   }
+  window.fetch = realFetch;
   clearInterval(tick); engineId = id; $('load').hidden = true;
   return engine;
 }
@@ -247,7 +283,6 @@ async function run(){
   $('go').disabled = true; $('stop').hidden = false; $('intro').hidden = true; $('cards').innerHTML = ''; results = [];
   try {
     const eng = await getEngine();
-    loadEmbedder().catch(() => {});
     const { masked, map } = protect(src, keepList());
     const parts = chunks(masked), n = +val('n'), str = val('str');
     const system = `You are an expert academic editor. Paraphrase the text the user sends for use in a research paper.
@@ -262,13 +297,29 @@ Rules:
     for (let v = 0; v < n && !stopped; v++) {
       const card = document.createElement('article'); card.className = 'card'; card.innerHTML = `<div class="ch"><h3>Version ${v + 1}</h3><span class="nt">Writing…</span></div><p class="txt live"></p>`;
       $('cards').append(card);
-      const txtEl = card.querySelector('.txt'); let full = '';
+      const txtEl = card.querySelector('.txt'), stEl = card.querySelector('.ch .nt'); let full = '';
+      const write = async (part, temp, fix) => {
+        let got = '';
+        const msgs = [{ role: 'system', content: system }, ...SHOT, { role: 'user', content: part.t + (fix ? `\n\n(Your previous attempt ${fix} Write it again.)` : '') }];
+        const stream = await eng.chat.completions.create({ messages: msgs, temperature: temp, top_p: 0.9, stream: true, max_tokens: 1024 });
+        for await (const c of stream) { got += c.choices[0]?.delta?.content || ''; txtEl.textContent = restore(full + clean(got), map).text; }
+        got = clean(got);
+        const holes = (part.t.match(/\{\{\d+\}\}/g) || []).filter(h => !got.includes(h));
+        return { got, holes, w: wording(part.t, got).pct };
+      };
       for (const part of parts) {
         if (stopped) break;
-        let got = '';
-        const stream = await eng.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: part.t }], temperature: TEMPS[v], top_p: 0.9, stream: true, max_tokens: 1024 });
-        for await (const c of stream) { got += c.choices[0]?.delta?.content || ''; txtEl.textContent = restore(full + clean(got), map).text; }
-        full += clean(got) + (part.br ? '\n\n' : ' ');
+        let best = await write(part, TEMPS[v]);
+        // one retry when the model dropped a locked item or barely reworded the text
+        if (!stopped && (best.holes.length || best.w < MIN_WORDING[str])) {
+          stEl.textContent = 'Rewriting…';
+          const fix = [best.holes.length ? `left out ${best.holes.join(', ')}; include every placeholder exactly once.` : '', best.w < MIN_WORDING[str] ? 'copied too much of the original wording; use different words and sentence structure.' : ''].filter(Boolean).join(' It also ');
+          const again = await write(part, Math.min(1.1, TEMPS[v] + 0.2), fix);
+          if (again.got && (again.holes.length < best.holes.length || (again.holes.length === best.holes.length && again.w > best.w))) best = again;
+          stEl.textContent = 'Writing…';
+        }
+        full += best.got + (part.br ? '\n\n' : ' ');
+        txtEl.textContent = restore(full, map).text;
       }
       txtEl.classList.remove('live');
       const { text, missing } = restore(full.trim(), map);
@@ -332,7 +383,39 @@ $('stop').addEventListener('click', () => { stopped = true; try { engine?.interr
 $('ex').addEventListener('click', () => { SRC.value = EXAMPLE; $('keep').value = 'systolic blood pressure'; showLocks(); save(); });
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run(); });
 showLocks();
-webgpu().then(a => { if (!a && !window.__paraphraserTestEngine) $('intro').innerHTML = `<p class="sum">This browser can’t run the AI model.</p><p class="nt">The paraphraser needs WebGPU: use a recent Chrome or Edge on a desktop or laptop. The <a href="../paraphrase-check/">meaning check</a> works in any browser.</p>`; });
+// ---------- load the model from a folder ----------
+let f16 = true;
+const showCmd = () => { $('cmd').textContent = `curl -fsSL https://rsrohan.github.io/paraphraser/download-model.sh | bash -s ${$('model').value.includes('3B') ? '3b' : '1.5b'} ${f16 ? 'f16' : 'f32'}`; };
+$('model').addEventListener('change', showCmd);
+$('cmdcopy').addEventListener('click', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText($('cmd').textContent); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => b.textContent = 'Copy', 1500); });
+$('pick').addEventListener('click', () => $('dir').click());
+$('dir').addEventListener('change', async () => {
+  const st = $('lstat'), list = [...$('dir').files]; $('dir').value = '';
+  if (!list.length) return;
+  if (busy) { st.textContent = 'Wait for the current paraphrase to finish, then choose the folder again.'; return; }
+  const files = new Map(list.map(f => [f.name, f]));
+  const wasm = list.find(f => /_cs1k-webgpu\.wasm$/.test(f.name));
+  const m = wasm && wasm.name.match(/^(.*)-(q4f(?:16|32)_1)_cs1k-webgpu\.wasm$/), base = m && LIBS[m[1]];
+  const cache = files.get('tensor-cache.json') || files.get('ndarray-cache.json');
+  let miss = ['mlc-chat-config.json', 'tokenizer.json'].filter(n => !files.has(n));
+  if (!cache) miss.push('tensor-cache.json');
+  if (!wasm) miss.push('the .wasm file');
+  if (cache) { try { const tc = JSON.parse(await cache.text()); miss = miss.concat([...new Set((tc.records || []).map(r => r.dataPath))].filter(n => !files.has(n))); } catch { miss.push(cache.name + ' (unreadable)'); } }
+  if (miss.length || !base) { st.textContent = miss.length ? `This folder isn’t complete (missing ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` and ${miss.length - 3} more` : ''}). Run the download command again, then choose the folder again.` : 'This isn’t one of the paraphraser’s models. Use the folder the download command made in Downloads.'; return; }
+  const adapter = await webgpu();
+  if (!adapter) { st.textContent = 'This browser can’t run the AI model: it needs WebGPU (a recent Chrome or Edge on a desktop or laptop).'; return; }
+  if (m[2] === 'q4f16_1' && !adapter.features.has('shader-f16')) { f16 = false; showCmd(); st.textContent = 'Your graphics chip needs the f32 version of the model. Run the command above (it now ends in f32), then choose that folder.'; return; }
+  local = { id: `${base}-${m[2]}-MLC`, base, files, wasm: wasm.name };
+  $('model').value = base; showCmd(); save();
+  const mb = Math.round(list.reduce((a, f) => a + f.size, 0) / 1048576);
+  st.textContent = `Found ${list.length} files (${mb} MB). Copying the model into your browser…`;
+  try { await getEngine(); st.textContent = 'Done: the model is saved in your browser. Click Paraphrase. You can delete the folder from Downloads now.'; }
+  catch (e) { console.error(e); $('load').hidden = true; st.textContent = 'Loading the folder failed: ' + (e.message || e); }
+});
+showCmd();
+loadEmbedder().catch(e => console.error(e));
+webgpu().then(a => { if (a && !a.features.has('shader-f16')) { f16 = false; showCmd(); }
+   if (!a && !window.__paraphraserTestEngine) $('intro').innerHTML = `<p class="sum">This browser can’t run the AI model.</p><p class="nt">The paraphraser needs WebGPU: use a recent Chrome or Edge on a desktop or laptop. The <a href="../paraphrase-check/">meaning check</a> works in any browser.</p>`; });
 }
 </script>
 </body>

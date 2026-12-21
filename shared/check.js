@@ -7,7 +7,7 @@ const short = (s, n = 110) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…'
 const DOT = '\u2024';
 const splitS = t => t.replace(/\s+/g,' ').trim()
   .replace(/\b(et al|e\.g|i\.e|vs|cf|fig|figs|eq|approx|ca|dr|prof|no|vol|pp|resp|etc)\./gi, m => m.slice(0,-1)+DOT)
-  .split(/(?<=[.!?])\s+(?=["'“(\[]?[A-Z0-9])|\s*[\n•;]\s*/)
+  .split(/(?<=[.!?])\s+(?=["'“(\[]?[A-Z0-9])|\s*[\n•]\s*/)
   .map(s => s.split(DOT).join('.').trim()).filter(s => /[a-z0-9]/i.test(s) && s.length > 2);
 const words = t => (t.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) || []);
 const wc = t => words(t).length;
@@ -35,7 +35,9 @@ const HEDGE = [
   ['tentative', /\b(suggest\w*|may|might|could|possibl\w*|potential\w*|likely|appear\w*|seem\w*|perhaps|tend\w*|speculat\w*|hypothes\w*)\b/i]
 ];
 const LEVEL = {strong:3, moderate:2, tentative:1};
-const hedge = t => { for (const [l, re] of HEDGE) { const m = t.match(re); if (m) return [l, m[0]]; } return [null, null]; };
+// "trials are needed to confirm" states a purpose, not a claim
+const purpose = t => t.replace(/\bto\s+(confirm|establish|demonstrate|show|prove|verify|determine)\w*/gi, ' ');
+const hedge = t => { t = purpose(t); for (const [l, re] of HEDGE) { const m = t.match(re); if (m) return [l, m[0]]; } return [null, null]; };
 const CAUSE = [
   ['causal',      /\b(caus\w*|leads? to|led to|leading to|results? in|resulted in|due to|because|drives?|drove|produc\w*|induc\w*|trigger\w*|effect of|impact of|attributable to|contribut\w*|controls?)\b/i],
   ['association', /\b(associat\w*|correlat\w*|linked|link between|related to|relationship|co-occur\w*|predict\w*)\b/i]
@@ -94,9 +96,12 @@ function wording(ta, tb){
 const today = () => { const d = new Date(); return `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}/${d.getFullYear()}`; };
 
 // ---------- model ----------
-let extract = null;
-export async function loadEmbedder(onProgress){
-  if (extract) return;
+let extract = null, loading = null;
+// Loads once; every caller shares the same promise (two parallel loads can stall the ONNX runtime).
+export function loadEmbedder(onProgress){
+  return loading ||= load(onProgress).catch(e => { loading = null; throw e; });
+}
+async function load(onProgress){
   const T = await import('./lib/transformers.min.js');
   const env = T.env, base = new URL('./', import.meta.url).href;
   env.allowRemoteModels = false; env.allowLocalModels = true;
@@ -116,15 +121,24 @@ function centroid(vs, ss){ const d = vs[0].length, c = new Array(d).fill(0); vs.
 // Returns { base, issues, w, pSim, ab, ba, sa, sb }; issues carry { id, kind, from, to, pts, minor, row, note }.
 export async function analyze(ta, tb){
     const sa = splitS(ta), sb = splitS(tb);
-    const v = await embed([...sa, ...sb]);
-    const va = v.slice(0, sa.length), vb = v.slice(sa.length);
+    // match each sentence against whole sentences, their ';' clauses and neighbouring pairs,
+    // so a paraphrase that merges or splits sentences still lines up with the original
+    const clauses = t => t.split(/;\s+/).map(x => x.trim()).filter(x => wc(x) >= 4);
+    const candsOf = ss => { const c = ss.map((t, j) => ({ text: t, srcs: [j] })); ss.forEach((t, j) => { const cl = clauses(t); if (cl.length > 1) cl.forEach(x => c.push({ text: x, srcs: [j] })); if (j + 1 < ss.length) c.push({ text: t + ' ' + ss[j+1], srcs: [j, j+1] }); }); return c; };
+    const cA_ = candsOf(sa), cB_ = candsOf(sb);
+    const v = await embed([...cA_.map(x => x.text), ...cB_.map(x => x.text)]);
+    const vcA = v.slice(0, cA_.length), vcB = v.slice(cA_.length);
+    const va = vcA.slice(0, sa.length), vb = vcB.slice(0, sb.length);
     const pSim = cos(centroid(va, sa), centroid(vb, sb));
     const best = (from, to) => from.map(x => { let bi = 0, bs = -1; to.forEach((y,j) => { const c = cos(x,y); if (c > bs) { bs = c; bi = j; } }); return [bi, bs]; });
-    const ab = best(va, vb), ba = best(vb, va);
+    const ab = best(va, vcB), ba = best(vb, vcA);
+    // a paraphrase sentence that is half of a pair matching an original sentence is covered by it
+    ab.forEach(([k, sim]) => cB_[k].srcs.forEach(j => { if (sim > ba[j][1]) ba[j] = [ba[j][0], sim]; }));
+    const mt = ab.map(x => cB_[x[0]].text);
     const wavg = (ss, m) => { let w = 0, s = 0; ss.forEach((t,i) => { const k = Math.max(3, wc(t)); w += k; s += k*drift(m[i][1]); }); return w ? s/w : 0; };
     const base = 100*(0.3*drift(pSim) + 0.7*Math.max(wavg(sa, ab), wavg(sb, ba)));
 
-    const rowB = j => { const i = ab.findIndex(x => x[0] === j && x[1] >= 0.55); return i >= 0 ? 'r'+i : (ba[j][1] < 0.55 ? 'rb'+j : null); };
+    const rowB = j => { const i = ab.findIndex(x => cB_[x[0]].srcs.includes(j) && x[1] >= 0.55); return i >= 0 ? 'r'+i : (ba[j][1] < 0.55 ? 'rb'+j : null); };
     const rowA = f => { const i = sa.findIndex(f); return i >= 0 ? 'r'+i : null; };
     const rowBy = f => { const j = sb.findIndex(f); return j >= 0 ? rowB(j) : null; };
     const issues = [];
@@ -149,8 +163,9 @@ export async function analyze(ta, tb){
       if (lost.length) add({ kind: 'Term replaced', from: run.join(' '), to: 'missing ' + lost.join(', '), pts: termCap(4), minor: true, row: rowA(s => s.toLowerCase().includes(phrase)), note: 'Check the new wording means the same in your field.' });
     }
     const hedgeCap = capped(36), causeCap = capped(36);
+    const allFigsB = new Set([...nums(stripRefs(tb)), ...stats(tb)]);
     sa.forEach((s, i) => {
-      const [j, sim] = ab[i], t = sb[j], row = 'r'+i;
+      const sim = ab[i][1], t = mt[i], row = 'r'+i;
       if (sim < 0.55) { add({ kind: 'Sentence dropped', from: short(s, 90), to: 'not in the paraphrase', pts: 0, row }); return; }
       const na = negw(s), nb = negw(t);
       if (na.length % 2 !== nb.length % 2) add({ kind: 'Negation', from: na.join(', ') || 'no negation', to: nb.join(', ') || 'no negation', pts: 15, row, note: 'A “not” or “no” was added or removed.' });
@@ -169,11 +184,15 @@ export async function analyze(ta, tb){
       const [qa, qwa] = quant(s), [qb, qwb] = quant(t);
       if (qa !== qb && (qa || qb)) add({ kind: 'Scope', from: qwa || 'unstated', to: qwb || 'unstated', pts: qa && qb ? 8 : 4, minor: !(qa && qb), row });
       const moved = [...cites(s)].filter(k => !cites(t).has(k) && cB.has(k));
-      if (moved.length) add({ kind: 'Citation moved', from: moved.join(', '), to: 'on another sentence', pts: 4, minor: true, row });
+      if (moved.length) add({ kind: 'Citation moved', from: moved.join(', '), to: 'on another sentence', pts: 8, row, note: 'The citation now supports a different claim.' });
+      // a figure that is still in the paraphrase but no longer in this sentence now belongs to another claim
+      const figs = t2 => new Set([...nums(stripRefs(t2)), ...stats(t2)]), fs = figs(s), ft = figs(t);
+      const shifted = [...fs].filter(x => !ft.has(x) && allFigsB.has(x));
+      if (shifted.length) add({ kind: 'Figure moved', from: shifted.join(', '), to: 'in another sentence', pts: 10, row, note: 'A number or statistic now belongs to a different claim.' });
     });
     sb.forEach((t, j) => { if (ba[j][1] < 0.55) add({ kind: 'New content', from: 'not in the original', to: short(t, 90), pts: 0, row: 'rb'+j, note: 'The paraphrase adds a claim the original doesn’t make.' }); });
 
-  return { base, issues, w: wording(stripRefs(ta), stripRefs(tb)), pSim, ab, ba, sa, sb };
+  return { base, issues, w: wording(stripRefs(ta), stripRefs(tb)), pSim, ab, ba, sa, sb, mt };
 }
 export const score = (R, ignored = new Set()) => Math.min(100, Math.round(R.base + R.issues.filter(x => !ignored.has(x.id)).reduce((a,x) => a + x.pts, 0)));
 export { esc, short, splitS, words, wc, cites, stats, nums, stripRefs, statRe, citeRe, numRe, diff, drift, mband, wording, today };

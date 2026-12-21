@@ -264,7 +264,7 @@ function show(){
   const tagsFor = id => open.filter(x => x.row === id).map(x => `<span class="tag ${x.minor ? 'r' : 'm'}">${esc(x.kind)}</span>`).join('');
   $('rows').innerHTML = R.sa.map((s, i) => { const [j, sim] = R.ab[i], d = Math.round(100*drift(sim));
       if (sim < 0.55) return `<tr id="r${i}"><td><del>${esc(s)}</del></td><td class="empty">No matching sentence</td><td class="n bad">${d}%</td><td>${tagsFor('r'+i)}</td></tr>`;
-      const [x, y] = diff(s, R.sb[j]);
+      const [x, y] = diff(s, R.mt[i]);
       return `<tr id="r${i}"><td>${x}</td><td>${y}</td><td class="n ${mband(d)}">${d}%</td><td>${tagsFor('r'+i)}</td></tr>`; }).join('')
     + R.sb.map((t, j) => R.ba[j][1] < 0.55 ? `<tr id="rb${j}"><td class="empty">Not in the original</td><td><ins>${esc(t)}</ins></td><td class="n bad">${Math.round(100*drift(R.ba[j][1]))}%</td><td>${tagsFor('rb'+j)}</td></tr>` : '').join('');
   $('dockt').textContent = `Meaning ${pct}% · Wording ${w.pct}% · ${must.length} must fix`;
