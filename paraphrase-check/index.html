@@ -27,7 +27,11 @@ p{margin:0 0 10px}
 .work{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;margin-top:20px;align-items:start}
 @media(max-width:999px){.work{grid-template-columns:minmax(0,1fr)}}
 .box{margin-bottom:14px}
-.lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.lab{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.lab .count{margin-left:auto}
+button.ico{min-height:36px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--mute)}
+button.ico:hover{color:var(--ink)}
+button.ico.done{color:var(--ok);border-color:var(--ok)}
 label{font-weight:500}
 .count{font-size:13px;color:var(--mute)}
 textarea{display:block;width:100%;min-height:200px;resize:vertical;font:16px/1.55 Geist,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
@@ -114,11 +118,11 @@ ins{text-decoration:none;background:color-mix(in srgb,var(--ok) 20%,transparent)
   <div class="work">
     <section aria-label="Your text">
       <div class="box">
-        <div class="lab"><label for="a">Original</label><span class="count" id="ca"></span></div>
+        <div class="lab"><label for="a">Original</label><span class="count" id="ca"></span><button class="ico" data-copyfrom="a" title="Copy original" aria-label="Copy original"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
         <textarea id="a" spellcheck="false" placeholder="Paste your original paragraph or abstract"></textarea>
       </div>
       <div class="box">
-        <div class="lab"><label for="b">Paraphrased version</label><span class="count" id="cb"></span></div>
+        <div class="lab"><label for="b">Paraphrased version</label><span class="count" id="cb"></span><button class="ico" data-copyfrom="b" title="Copy paraphrased version" aria-label="Copy paraphrased version"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
         <textarea id="b" spellcheck="false" placeholder="Paste the paraphrasing tool’s version"></textarea>
       </div>
       <div class="bar">
@@ -302,6 +306,14 @@ async function copyText(txt, btn){
   setTimeout(() => btn.textContent = label, 1600);
 }
 $('copy').addEventListener('click', e => copyText(report(), e.currentTarget));
+document.querySelectorAll('[data-copyfrom]').forEach(btn => btn.addEventListener('click', async () => {
+  const txt = $(btn.dataset.copyfrom).value, name = btn.getAttribute('aria-label');
+  let ok = true;
+  try { await navigator.clipboard.writeText(txt); }
+  catch { const t = document.createElement('textarea'); t.value = txt; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
+  btn.classList.toggle('done', ok); btn.title = ok ? 'Copied' : 'Copy failed';
+  setTimeout(() => { btn.classList.remove('done'); btn.title = name; }, 1500);
+}));
 $('copyall').addEventListener('click', e => copyText([report(), '', 'Original', A.value.trim(), '', 'Paraphrased version', B.value.trim()].join('\n'), e.currentTarget));
 let panelSeen = true;
 const dockVis = () => $('dock').classList.toggle('on', !!R && !panelSeen);
