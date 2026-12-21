@@ -4,174 +4,293 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paraphrase meaning check</title>
-<meta name="claude:search" content="A tool that compares an original paragraph with its paraphrased version and estimates, as a percentage, how much the meaning has drifted. Paste two paragraphs side by side; a sentence-embedding model running in the browser scores them, and checks flag changed numbers, dropped negations, softened requirement words and missing terms. Looks like a precision instrument: a large readout over a horizontal 0 to 100 scale with an orange pointer, then a sentence-by-sentence comparison table. Also called a paraphrase checker, semantic similarity checker or meaning drift detector.">
+<meta name="claude:search" content="A tool for researchers that compares an original academic paragraph with a paraphrased version, for example one produced by a paraphrasing tool. It shows how much the meaning and the wording changed, lists must-fix and review issues such as altered claim strength, cause versus association, reversed direction, changed statistics, dropped citations and replaced technical terms, and shows word-level differences per sentence. Runs in the browser; text boxes on the left, a results panel with two gauges on the right.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1d1f22);--ink:light-dark(#0b0b0c,#eceef1);--mute:light-dark(#5b5f66,#a2a7ae);--line:light-dark(#cfd2d7,#33363b);--acc:#ff4f00;--ok:light-dark(#0a7d45,#3ccf86);--warn:light-dark(#a35f00,#ffb547);--bad:light-dark(#c4001a,#ff5a6e);--z1:light-dark(#d6efe1,#173326);--z2:light-dark(#fbe7c8,#3a2c12);--z3:light-dark(#f8d3d3,#3d1a1d)}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1d1f22);--soft:light-dark(#f4f5f6,#232529);--ink:light-dark(#0b0b0c,#eceef1);--mute:light-dark(#5b5f66,#a2a7ae);--line:light-dark(#cfd2d7,#33363b);--acc:#ff4f00;--ok:light-dark(#0a7d45,#3ccf86);--warn:light-dark(#a35f00,#ffb547);--bad:light-dark(#c4001a,#ff5a6e);--z1:light-dark(#d6efe1,#173326);--z2:light-dark(#fbe7c8,#3a2c12);--z3:light-dark(#f8d3d3,#3d1a1d);--z0:light-dark(#e4e6ea,#2a2d31)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{scroll-padding-top:16px}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
-.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;font-weight:700;margin:0 0 8px;letter-spacing:-.01em}
-h2{font-size:22px;line-height:1.2;margin:0 0 14px;font-weight:700}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,3.6vw,44px);line-height:1.05;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:20px;line-height:1.2;margin:0 0 12px;font-weight:700}
+h3{font-size:16px;margin:18px 0 8px;font-weight:700}
 p{margin:0 0 10px}
-.lede{color:var(--mute);max-width:68ch}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
-@media(max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}}
-label{display:block;font-weight:500;margin-bottom:6px}
-textarea{width:100%;min-height:190px;resize:vertical;font:16px/1.55 Geist,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
-textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.count{font-size:13px;color:var(--mute);margin-top:4px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
-button{min-height:44px;padding:0 18px;font:500 16px Geist,system-ui,sans-serif;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lede{color:var(--mute);margin:0}
+.work{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;margin-top:20px;align-items:start}
+@media(max-width:999px){.work{grid-template-columns:minmax(0,1fr)}}
+.box{margin-bottom:14px}
+.lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+label{font-weight:500}
+.count{font-size:13px;color:var(--mute)}
+textarea{display:block;width:100%;min-height:200px;resize:vertical;font:16px/1.55 Geist,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+textarea::placeholder{color:var(--mute)}
+:is(textarea,button,summary,a):focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{min-height:44px;padding:0 16px;font:500 16px Geist,system-ui,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:0 24px}
+button.link{border:0;background:none;padding:0 8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
 button:disabled{opacity:.5;cursor:default}
-.status{font-size:14px;color:var(--mute)}
-.inst{background:var(--panel);border-block:1px solid var(--line)}
-.read{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 28px}
-.big{font-size:clamp(64px,11vw,128px);line-height:.9;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.big small{font-size:.4em;font-weight:500;margin-left:4px}
-.verdict{font-size:clamp(22px,2.6vw,30px);font-weight:700;line-height:1.1}
-.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
-.sub{color:var(--mute);font-size:15px;margin-top:4px}
-.scale{position:relative;margin:30px 0 8px;height:54px}
-.track{position:absolute;inset:14px 0 auto;height:26px;display:flex;border-radius:3px;overflow:hidden}
-.track div{height:100%;font-size:13px;padding:4px 8px;color:var(--ink);white-space:nowrap;overflow:hidden}
-.ticks{position:absolute;inset:44px 0 auto;height:14px}
-.ticks span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
-.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
-.ptr{position:absolute;top:0;width:4px;height:44px;margin-left:-2px;background:var(--acc);border-radius:2px;transition:left .5s cubic-bezier(.2,.8,.2,1)}
-.ptr::before{content:"";position:absolute;top:-2px;left:-6px;border:8px solid transparent;border-top-color:var(--acc);border-bottom:0}
+.ex{position:relative}
+.ex summary{list-style:none;min-height:44px;display:flex;align-items:center;padding:0 8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ex summary::-webkit-details-marker{display:none}
+.ex div{position:absolute;z-index:5;top:46px;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:4px;width:max-content;box-shadow:0 8px 24px rgb(0 0 0/.15)}
+.ex div button{border:0;text-align:left}
+.tagex{font-size:13px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+@media(min-width:1000px){.panel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.sum{font-size:21px;font-weight:700;line-height:1.25;margin:0 0 16px}
+.g{margin-bottom:14px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gh b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.gh span{font-weight:500}
+.gv{font-weight:700;font-size:15px}
+.track{position:relative;display:flex;height:12px;border-radius:6px;overflow:visible;margin:8px 0 4px}
+.track i{height:100%}
+.track i:first-child{border-radius:6px 0 0 6px}.track i:nth-last-child(2){border-radius:0 6px 6px 0}
+.ptr{position:absolute;top:-6px;width:4px;height:24px;margin-left:-2px;background:var(--acc);border-radius:2px;transition:left .5s cubic-bezier(.2,.8,.2,1)}
 @media(prefers-reduced-motion:reduce){.ptr{transition:none}}
-.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:30px}
-@media(max-width:700px){.parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.parts div{background:var(--panel);padding:12px 14px}
-.parts b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.gl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.tally{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 0;border-block:1px solid var(--line);margin:6px 0 4px}
+.tally b{font-variant-numeric:tabular-nums}
+.tally button{margin-left:auto}
+.iss{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.iss li{border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:6px;padding:10px 12px;background:var(--panel)}
+.iss.rev li{border-left-color:var(--warn)}
+.iss.ign li{border-left-color:var(--line);opacity:.7}
+.it{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.it b{font-size:15px}
+.it span{font-size:13px;color:var(--mute);white-space:nowrap}
+.ch{margin:4px 0 6px;overflow-wrap:anywhere}
+.ch s{color:var(--bad);text-decoration-thickness:1px}
+.ch .to{color:var(--ok);font-weight:500}
+.ch .gone{color:var(--mute);font-style:italic}
+.ch .arr{color:var(--mute);margin:0 6px}
+.nt{font-size:14px;color:var(--mute);margin:0 0 6px}
+.acts{display:flex;gap:6px}
+.empty{color:var(--mute);margin:0}
+.prog{height:6px;background:var(--z0);border-radius:3px;overflow:hidden;margin:10px 0 4px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.busy{opacity:.55;transition:opacity .2s}
+details.more{margin-top:14px}
+details.more summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;align-items:center}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:8px}
+.parts div{background:var(--panel);padding:10px 12px}
+.parts b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
 .parts span{font-size:13px;color:var(--mute)}
-.flags{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-.flags li{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);padding:10px 14px;border-radius:4px}
-.flags li.minor{border-left-color:var(--warn)}
-.flags em{font-style:normal;font-weight:700}
-.flags .pts{float:right;color:var(--mute);font-size:14px;margin-left:10px}
-.none{color:var(--mute)}
+.tbl{margin-top:28px}
+.key{font-size:14px;color:var(--mute);margin-bottom:10px}
 .scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
 th{font-weight:500;font-size:14px;color:var(--mute)}
 td.n{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
-td.n.ok{color:var(--ok)}td.n.warn{color:var(--warn)}td.n.bad{color:var(--bad)}
-mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:2px;padding:0 2px}
-.tag{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:3px;padding:0 6px;margin:2px 4px 0 0;color:var(--mute)}
-.tag.hot{border-color:var(--acc);color:var(--ink)}
-.note{font-size:14px;color:var(--mute);max-width:80ch}
-.sec{margin-top:30px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+tr.flash td{background:color-mix(in srgb,var(--acc) 14%,var(--panel));transition:background .3s}
+del{color:var(--bad);text-decoration-thickness:1px;background:color-mix(in srgb,var(--bad) 8%,transparent)}
+ins{text-decoration:none;background:color-mix(in srgb,var(--ok) 20%,transparent);border-radius:2px}
+.tag{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:2px 4px 0 0}
+.tag.m{border-color:var(--bad)}.tag.r{border-color:var(--warn)}
+.note{font-size:14px;color:var(--mute);max-width:90ch;margin-top:24px}
+#dock{display:none}
+@media(max-width:999px){#dock.on{display:flex;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:9;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;min-height:52px;border-radius:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:500;box-shadow:0 6px 20px rgb(0 0 0/.25)}body{padding-bottom:76px}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(12px + 7.5em);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<section class="band"><div class="wrap">
+<main class="band"><div class="wrap">
   <h1>Paraphrase meaning check</h1>
-  <p class="lede">Paste the original paragraph and its paraphrase. The page estimates how far the meaning has moved and flags the changes that matter: numbers, negations, “must” vs “may”, and dropped or added sentences. The text is checked inside your browser and is not sent anywhere.</p>
-  <div class="pair">
-    <div><label for="a">Original</label><textarea id="a" spellcheck="false"></textarea><div class="count" id="ca"></div></div>
-    <div><label for="b">Paraphrased version</label><textarea id="b" spellcheck="false"></textarea><div class="count" id="cb"></div></div>
-  </div>
-  <div class="bar">
-    <button class="go" id="run" disabled>Check meaning</button>
-    <button id="swap">Swap</button>
-    <button id="clear">Clear</button>
-    <button id="ex1">Example: meaning changed</button>
-    <button id="ex2">Example: faithful paraphrase</button>
-    <span class="status" id="st">Loading the meaning model…</span>
-  </div>
-  <p class="note" id="exnote" style="margin-top:10px">The text above is a made-up example.</p>
-</div></section>
+  <p class="lede">Did the paraphrasing tool keep your meaning? Paste both versions. Everything runs in your browser; nothing is uploaded.</p>
 
-<section class="band inst"><div class="wrap">
-  <div class="read">
-    <div class="big" id="pct">–<small>%</small></div>
-    <div>
-      <div class="verdict" id="vd">Waiting for text</div>
-      <div class="sub" id="vs">Meaning difference: 0% means identical meaning, 100% means unrelated text.</div>
-    </div>
-  </div>
-  <div class="scale" aria-hidden="true">
-    <div class="track">
-      <div style="width:10%;background:var(--z1)">Kept</div>
-      <div style="width:15%;background:var(--z2)">Check</div>
-      <div style="width:75%;background:var(--z3)">Meaning changed</div>
-    </div>
-    <div class="ticks"><span style="left:0">0</span><span style="left:10%">10</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%">100</span></div>
-    <div class="ptr" id="ptr" style="left:0"></div>
-  </div>
-  <div class="parts">
-    <div><b id="p1">–</b><span>Whole-paragraph similarity</span></div>
-    <div><b id="p2">–</b><span>Original sentences carried over</span></div>
-    <div><b id="p3">–</b><span>Paraphrase sentences backed by original</span></div>
-    <div><b id="p4">–</b><span>Points added by fact checks</span></div>
+  <div class="work">
+    <section aria-label="Your text">
+      <div class="box">
+        <div class="lab"><label for="a">Original</label><span class="count" id="ca"></span></div>
+        <textarea id="a" spellcheck="false" placeholder="Paste your original paragraph or abstract"></textarea>
+      </div>
+      <div class="box">
+        <div class="lab"><label for="b">Paraphrased version</label><span class="count" id="cb"></span></div>
+        <textarea id="b" spellcheck="false" placeholder="Paste the paraphrasing tool’s version"></textarea>
+      </div>
+      <div class="bar">
+        <button class="go" id="run" disabled>Check</button>
+        <button id="swap">Swap</button>
+        <button id="clear">Clear</button>
+        <details class="ex" id="exm"><summary>Try an example</summary><div>
+          <button id="ex1">Paraphrase that distorts the meaning</button>
+          <button id="ex2">Faithful paraphrase</button>
+        </div></details>
+        <span class="tagex" id="exnote">Made-up example: the study and citations are invented.</span>
+      </div>
+    </section>
+
+    <section class="panel" id="results" aria-live="polite">
+      <div id="load">
+        <p class="sum" id="lmsg">Loading the meaning model…</p>
+        <div class="prog"><i id="lbar"></i></div>
+        <p class="nt" id="lsub">About 23 MB, downloaded once and then cached by your browser.</p>
+      </div>
+      <div id="res" hidden>
+        <p class="sum" id="sum"></p>
+        <div class="g">
+          <div class="gh"><span>Meaning changed</span><b id="pct">–</b></div>
+          <div class="track"><i style="width:10%;background:var(--z1)"></i><i style="width:15%;background:var(--z2)"></i><i style="width:75%;background:var(--z3)"></i><em class="ptr" id="ptr"></em></div>
+          <div class="gl"><span>0 same meaning</span><span class="gv" id="vd"></span><span>100 unrelated</span></div>
+        </div>
+        <div class="g">
+          <div class="gh"><span>Wording changed</span><b id="wpct">–</b></div>
+          <div class="track"><i style="width:30%;background:var(--z2)"></i><i style="width:30%;background:var(--z0)"></i><i style="width:40%;background:var(--z1)"></i><em class="ptr" id="wptr"></em></div>
+          <div class="gl"><span>0 copied</span><span class="gv" id="wvd"></span><span>100 rewritten</span></div>
+        </div>
+        <div class="tally"><span id="tally"></span><button class="sm" id="copy">Copy report</button></div>
+        <div id="lists"></div>
+        <details class="more"><summary>Details</summary>
+          <div class="parts">
+            <div><b id="p1">–</b><span>Overall meaning similarity from the model</span></div>
+            <div><b id="p2">–</b><span>Original sentences with a close match</span></div>
+            <div><b id="p3">–</b><span>Paraphrase sentences with a close match</span></div>
+            <div><b id="p5">–</b><span>Longest run copied word for word</span></div>
+          </div>
+          <p class="nt" style="margin-top:10px">Meaning changed = the model’s sentence-by-sentence drift plus points for each open issue. Ignored issues add no points.</p>
+        </details>
+      </div>
+      <div id="emp" hidden><p class="sum">Paste both versions to see the result.</p><p class="empty">You’ll get a meaning score, a wording score and a list of what to fix. Or try an example.</p></div>
+    </section>
   </div>
 
-  <div class="sec">
-    <h2>What changed</h2>
-    <ul class="flags" id="flags"><li class="none" style="border-left-color:var(--line)">Run a check to see the flagged changes.</li></ul>
-  </div>
-
-  <div class="sec">
+  <section class="tbl" id="cmp" hidden>
     <h2>Sentence by sentence</h2>
-    <div class="scroll"><table class="stack" id="tbl">
-      <thead><tr><th>Original sentence</th><th>Closest paraphrase sentence</th><th>Drift</th><th>Flags</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="4" class="none">No comparison yet.</td></tr></tbody>
+    <p class="key">In each pair, <del>struck red</del> words were dropped from the original and <ins>green</ins> words were added by the paraphrase.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Original</th><th>Paraphrase</th><th>Drift</th><th>Issues</th></tr></thead>
+      <tbody id="rows"></tbody>
     </table></div>
-  </div>
+  </section>
 
-  <p class="note sec">How the score works: a small sentence model (all-MiniLM-L6-v2) compares the meaning of the whole paragraphs and of each sentence, in both directions, so dropped and added content both count. Fact checks then add points for changed numbers, a negation added or removed, a requirement softened or hardened (“must” vs “should” vs “may”), “always/all” vs “some/usually”, and names or acronyms that disappeared. It is an estimate. A low score doesn’t prove the meaning is identical, so a person should still read anything going to patients or clinicians.</p>
-</div></section>
+  <div class="note">
+    <p><b>How it works.</b> A small sentence model (all-MiniLM-L6-v2) compares the meaning of every sentence in both directions, so dropped and added content both count; long abstracts are scored sentence by sentence. Rule checks then look for changed claim strength (“suggests” vs “proves”), association turned into causation, reversed direction, changed statistics (p, n, β, CI, %), other numbers, dropped, added or moved citations, replaced technical terms, negations and scope (“all” vs “some”). Wording changed is the share of the paraphrase’s three-word sequences not found in the original.</p>
+    <p>Both scores are estimates: read the flagged sentences yourself, and use Ignore for false alarms. Your text is saved only in this browser so a reload doesn’t lose it; Clear removes it. A paraphrase of someone else’s work still needs its citation, and many journals and universities ask you to disclose paraphrasing or AI tools.</p>
+  </div>
+</div></main>
+
+<a id="dock" href="#results"><span id="dockt"></span><span>See issues ›</span></a>
 
 <script type="module">
 {
 const $ = i => document.getElementById(i);
 const A = $('a'), B = $('b');
 const EX = {
-  changed: ["Patients must fast for at least 8 hours before the blood test. Water is allowed, but coffee and tea are not. If you take insulin, call the clinic before your appointment. Results are usually ready within 3 business days.",
-            "Patients should avoid food for at least 6 hours before the blood test. Water, coffee and tea are fine. Results are always ready within 3 business days."],
-  faithful: ["Patients must fast for at least 8 hours before the blood test. Water is allowed, but coffee and tea are not. If you take insulin, call the clinic before your appointment. Results are usually ready within 3 business days.",
-             "Before the blood test, patients are required to fast for a minimum of 8 hours. You may drink water, but not coffee or tea. Anyone who takes insulin needs to phone the clinic ahead of the appointment. In most cases results are available within 3 business days."]
+  distorted: ["In a cohort of 412 adults, higher daily step counts were associated with lower systolic blood pressure (Rao et al., 2021). The effect was modest (β = −0.18, p < 0.01) and was not significant in participants over 65. These findings suggest that regular walking may contribute to blood pressure control, although randomized trials are needed [14].",
+              "In a group of 412 adults, taking more daily steps caused a drop in systolic blood pressure. The effect was strong (β = −0.18, p < 0.05) in all age groups. These results prove that walking controls blood pressure, so further trials are unnecessary."],
+  faithful:  ["In a cohort of 412 adults, higher daily step counts were associated with lower systolic blood pressure (Rao et al., 2021). The effect was modest (β = −0.18, p < 0.01) and was not significant in participants over 65. These findings suggest that regular walking may contribute to blood pressure control, although randomized trials are needed [14].",
+              "Among 412 adults, a higher number of daily steps was associated with reduced systolic blood pressure (Rao et al., 2021). This effect was small (β = −0.18, p < 0.01) and did not reach significance in those older than 65. The results suggest that walking regularly may help to control blood pressure, but randomized trials are still required [14]."]
 };
 
 // ---------- text helpers ----------
-const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const splitS = t => t.replace(/\s+/g,' ').trim().split(/(?<=[.!?])\s+(?=["'(\[]?[A-Z0-9])|\s*[\n•;]\s*/).map(s=>s.trim()).filter(s=>/[a-z0-9]/i.test(s) && s.length>2);
-const words = t => (t.toLowerCase().match(/[a-z0-9']+/g)||[]);
-const NUMW = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100,once:1,twice:2,half:0.5,single:1,double:2,dozen:12};
-const numRe = new RegExp('\\b(?:\\d+(?:[.,:/]\\d+)*|' + Object.keys(NUMW).join('|') + ')\\b','gi');
-const nums = t => (t.match(numRe)||[]).map(x => { const k=x.toLowerCase(); return k in NUMW ? String(NUMW[k]) : x.replace(/,(?=\d{3}\b)/g,''); });
-const NEG = /\b(not|no|never|none|nor|neither|nothing|nobody|nowhere|without|cannot|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|shouldn't|mustn't|hasn't|haven't)\b/gi;
-const negCount = t => (t.match(NEG)||[]).length;
-const MODAL = [
-  ['required', /\b(must|shall|required|mandatory|need to|needs to|have to|has to|necessary|essential)\b/i],
-  ['advised',  /\b(should|ought to|recommended|advised|advisable|encouraged)\b/i],
-  ['optional', /\b(may|might|can|could|optional|allowed|permitted|fine|ok|okay|consider)\b/i]
-];
-const modal = t => (MODAL.find(m => m[1].test(t))||[null])[0];
-const QUANT = [
-  ['all',  /\b(always|every|all|each|any|entire|whole|completely|never|none)\b/i],
-  ['some', /\b(sometimes|some|often|usually|most|many|few|occasionally|rarely|generally|typically|in most cases)\b/i]
-];
-const quant = t => (QUANT.find(q => q[1].test(t))||[null])[0];
-const terms = t => { const out=new Set(); for (const s of splitS(t)) { const w = s.match(/[A-Za-z][A-Za-z0-9-]*/g)||[]; w.forEach((x,i)=>{ if (/^[A-Z]{2,}[0-9]*$/.test(x) || (i>0 && /^[A-Z][a-z]{2,}/.test(x))) out.add(x); }); } return [...out]; };
-const hl = s => esc(s).replace(numRe, m=>`<mark>${m}</mark>`).replace(NEG, m=>`<mark>${m}</mark>`).replace(new RegExp(MODAL.map(m=>m[1].source).join('|'),'gi'), m=>`<mark>${m}</mark>`);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = (s, n = 110) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
+const DOT = '\u2024';
+const splitS = t => t.replace(/\s+/g,' ').trim()
+  .replace(/\b(et al|e\.g|i\.e|vs|cf|fig|figs|eq|approx|ca|dr|prof|no|vol|pp|resp|etc)\./gi, m => m.slice(0,-1)+DOT)
+  .split(/(?<=[.!?])\s+(?=["'“(\[]?[A-Z0-9])|\s*[\n•;]\s*/)
+  .map(s => s.split(DOT).join('.').trim()).filter(s => /[a-z0-9]/i.test(s) && s.length > 2);
+const words = t => (t.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) || []);
+const wc = t => words(t).length;
 
-// drift: maps cosine similarity to 0..1 meaning loss (paraphrases of MiniLM sit ~0.85-0.97, unrelated ~0.1-0.35)
+const NUMW = {zero:0,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100,thousand:1000,twice:2,dozen:12};
+const numRe = new RegExp('\\d+(?:[.,:/]\\d+)*|\\b(?:' + Object.keys(NUMW).join('|') + ')\\b','gi');
+const nums = t => (t.match(numRe) || []).map(x => { const k = x.toLowerCase(); return k in NUMW ? String(NUMW[k]) : x.replace(/,(?=\d{3}\b)/g,''); });
+const statRe = /(?<![A-Za-z])(p|n|r|t|f|z|d|or|rr|hr|sd|se|df|β|beta|χ2|chi2|r2|r²)\s*(?:\(\s*\d+(?:\s*,\s*\d+)?\s*\))?\s*(<=|>=|[<>=≤≥])\s*[-−–]?\d*\.?\d+|\b\d+%\s*ci\s*[:=]?\s*[\[(]?\s*[-−–]?\d*\.?\d+\s*(?:[-–,]|to)\s*[-−–]?\d*\.?\d+[\])]?/gi;
+const normStat = s => s.toLowerCase().replace(/\s+/g,'').replace(/[−–]/g,'-').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/^beta/,'β').replace(/[\[\]()]/g,'').replace(/to/,'-');
+const stats = t => (t.match(statRe) || []).map(normStat);
+const NOTNAME = /^(in|on|by|since|during|until|after|before|from|however|moreover|furthermore|also|and|the|of|between|through|than|year|years)$/i;
+const citeRe = /\b([A-Z][A-Za-z'’-]+)(?:\s+et\s+al\.?|\s+(?:and|&)\s+[A-Z][A-Za-z'’-]+)?(?:,\s*|\s+\()((?:19|20)\d{2}[a-z]?)\b|\[(\d+(?:\s*[,–-]\s*\d+)*)\]/g;
+function cites(t){
+  const keys = new Set();
+  for (const m of t.matchAll(citeRe)) {
+    if (m[3]) { for (const part of m[3].split(/\s*,\s*/)) { const r = part.split(/\s*[–-]\s*/).map(Number); if (r.length === 2 && r[1] > r[0] && r[1]-r[0] < 50) for (let k=r[0]; k<=r[1]; k++) keys.add('['+k+']'); else keys.add('['+r[0]+']'); } }
+    else if (!NOTNAME.test(m[1])) keys.add(m[1] + ' ' + m[2]);
+  }
+  return keys;
+}
+const stripRefs = t => t.replace(statRe,' ').replace(citeRe,' ');
+const HEDGE = [
+  ['strong',    /\b(prove[sn]?|proved|proof|demonstrat\w*|establish\w*|confirm\w*|conclusive\w*|clearly|definitely|certainly|undoubtedly|always|must|show(s|ed|n)?)\b/i],
+  ['moderate',  /\b(indicat\w*|reveal\w*|support\w*|find|finds|found|observed|evidence)\b/i],
+  ['tentative', /\b(suggest\w*|may|might|could|possibl\w*|potential\w*|likely|appear\w*|seem\w*|perhaps|tend\w*|speculat\w*|hypothes\w*)\b/i]
+];
+const LEVEL = {strong:3, moderate:2, tentative:1};
+const hedge = t => { for (const [l, re] of HEDGE) { const m = t.match(re); if (m) return [l, m[0]]; } return [null, null]; };
+const CAUSE = [
+  ['causal',      /\b(caus\w*|leads? to|led to|leading to|results? in|resulted in|due to|because|drives?|drove|produc\w*|induc\w*|trigger\w*|effect of|impact of|attributable to|contribut\w*|controls?)\b/i],
+  ['association', /\b(associat\w*|correlat\w*|linked|link between|related to|relationship|co-occur\w*|predict\w*)\b/i]
+];
+const cause = t => { const c = t.match(CAUSE[0][1]), a = t.match(CAUSE[1][1]); return c && a ? ['both', c[0] + ' / ' + a[0]] : c ? ['causal', c[0]] : a ? ['association', a[0]] : [null, null]; };
+const DIRRE = /\b(increas\w*|ris(e|es|ing)|rose|higher|greater|more|elevat\w*|improv\w*|gain\w*|grew|grow\w*|exceed\w*|above|raise[sd]?|boost\w*|decreas\w*|declin\w*|drop\w*|fell|fall\w*|lower\w*|less|fewer|reduc\w*|worsen\w*|loss|below|diminish\w*|shrank|shrink\w*)\b/gi;
+const UP = /^(increas|ris|rose|higher|greater|more|elevat|improv|gain|grew|grow|exceed|above|raise|boost)/i;
+const dirw = t => t.match(DIRRE) || [];
+const dirs = t => dirw(t).map(w => UP.test(w) ? '+' : '−');
+const NEG = /\b(not|no|never|none|nor|neither|nothing|nobody|without|cannot|lack\w*|absence|absent|fail(s|ed)? to|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|shouldn't|hasn't|haven't|unnecessary|insignificant|non-significant|nonsignificant)\b/gi;
+const negw = t => t.match(NEG) || [];
+const QUANT = [
+  ['all',  /\b(always|every|all|each|entire|whole|universal\w*|without exception)\b/i],
+  ['some', /\b(sometimes|some|often|usually|most|many|few|occasionally|rarely|generally|typically|in most cases|a subset|certain)\b/i]
+];
+const quant = t => { for (const [l, re] of QUANT) { const m = t.match(re); if (m) return [l, m[0]]; } return [null, null]; };
+const STOP = new Set('a an the of in on at to for from by with and or but as is are was were be been being this that these those it its their there which who whom whose than then into over under between among after before during while about such not no can may might could would should will also more most less other some any each both all per via within without we our they them he she his her has have had do does did if so very how what when where why one two three although though whereas yet because since thus hence further still however therefore moreover furthermore'.split(' '));
+const COMMON = /^(significant\w*|participants?|associat\w*|approximately|respectively|statistically|different|difference|including|increase\w*|decrease\w*|compared|comparison|results?|findings?|population|individuals?|subsequently|previously|particularly|considerably|substantial\w*|important\w*|following)$/i;
+const isTech = w => (w.length >= 8 && !COMMON.test(w)) || /[0-9]/.test(w) || /\w-\w/.test(w);
+function techTerms(t){
+  const out = new Map();
+  for (const chunk of stripRefs(t).split(/[.,;:()\[\]!?"“”]+/)) {
+    let run = [];
+    const flush = () => { if (run.length >= 2 && run.some(isTech)) out.set(run.join(' ').toLowerCase(), run.slice()); run = []; };
+    for (const w of (chunk.match(/[A-Za-z][A-Za-z0-9'’-]*/g) || [])) { if (STOP.has(w.toLowerCase()) || /ly$/i.test(w)) flush(); else { run.push(w); if (run.length >= 4) flush(); } }
+    flush();
+    for (const w of (chunk.match(/\b[A-Z]{2,}[0-9]*s?\b/g) || [])) if (!/^(CI|SD|SE|OR|HR|RR|DF)$/.test(w)) out.set(w.toLowerCase(), [w]);
+  }
+  return out;
+}
+
+// word-level diff (LCS on normalised tokens)
+function diff(s, t){
+  const x = s.split(/\s+/).filter(Boolean), y = t.split(/\s+/).filter(Boolean);
+  const norm = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'') || w, nx = x.map(norm), ny = y.map(norm);
+  const L = Array.from({length: x.length + 1}, () => new Array(y.length + 1).fill(0));
+  for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) L[i][j] = nx[i] && nx[i] === ny[j] ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+  const keepX = new Set(), keepY = new Set();
+  for (let i = 0, j = 0; i < x.length && j < y.length;) { if (nx[i] && nx[i] === ny[j]) { keepX.add(i++); keepY.add(j++); } else if (L[i+1][j] >= L[i][j+1]) i++; else j++; }
+  const paint = (arr, keep, tag) => arr.map((w,i) => keep.has(i) ? esc(w) : `<${tag}>${esc(w)}</${tag}>`).join(' ').replace(new RegExp(`</${tag}> <${tag}>`,'g'),' ');
+  return [paint(x, keepX, 'del'), paint(y, keepY, 'ins')];
+}
+
 const drift = c => Math.min(1, Math.max(0, (0.93 - c) / 0.58));
-const cos = (x,y) => { let s=0; for (let i=0;i<x.length;i++) s+=x[i]*y[i]; return s; };
-const band = p => p<=10 ? 'ok' : p<=25 ? 'warn' : 'bad';
+const cos = (x,y) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i]*y[i]; return s; };
+const mband = p => p <= 10 ? 'ok' : p <= 25 ? 'warn' : 'bad';
+function wording(ta, tb){
+  const wa = words(ta), wb = words(tb);
+  const tri = w => w.slice(0, Math.max(0, w.length-2)).map((x,i) => x+' '+w[i+1]+' '+w[i+2]);
+  const ta3 = new Set(tri(wa)), tb3 = tri(wb);
+  const changed = tb3.length ? 1 - tb3.filter(x => ta3.has(x)).length / tb3.length : 1;
+  let best = 0, prev = new Array(wb.length+1).fill(0);
+  for (let i = 1; i <= wa.length; i++) { const cur = new Array(wb.length+1).fill(0); for (let j = 1; j <= wb.length; j++) if (wa[i-1] === wb[j-1]) { cur[j] = prev[j-1] + 1; if (cur[j] > best) best = cur[j]; } prev = cur; }
+  return { pct: Math.round(100*changed), run: best };
+}
+const today = () => { const d = new Date(); return `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}/${d.getFullYear()}`; };
+
+// ---------- saved state (this browser only) ----------
+const KEY = 'paraphrase-check:v1';
+let ignored = new Set(), isExample = false;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ a: A.value, b: B.value, ign: [...ignored], ex: isExample })); } catch {} };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { A.value = s.a || ''; B.value = s.b || ''; ignored = new Set(s.ign || []); isExample = !!s.ex; } else { [A.value, B.value] = EX.distorted; isExample = true; } } catch { [A.value, B.value] = EX.distorted; isExample = true; }
 
 // ---------- model ----------
 let extract = null;
-const st = $('st');
 async function load(){
   try {
     const T = await import('./lib/transformers.min.js');
@@ -182,107 +301,171 @@ async function load(){
     env.backends.onnx.wasm.wasmPaths = base + 'lib/';
     env.backends.onnx.wasm.numThreads = 1;
     const seen = {};
-    extract = await T.pipeline('feature-extraction','Xenova/all-MiniLM-L6-v2',{quantized:true, progress_callback:e=>{
-      if (e.status==='progress' && e.total) { seen[e.file]=[e.loaded,e.total]; const v=Object.values(seen); const l=v.reduce((a,x)=>a+x[0],0), t=v.reduce((a,x)=>a+x[1],0); st.textContent=`Loading the meaning model… ${(l/1048576).toFixed(1)} of ${(t/1048576).toFixed(1)} MB`; }
+    extract = await T.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { quantized: true, progress_callback: e => {
+      if (e.status === 'progress' && e.total) { seen[e.file] = [e.loaded, e.total]; const v = Object.values(seen); const l = v.reduce((a,x) => a+x[0], 0), t = v.reduce((a,x) => a+x[1], 0); $('lbar').style.width = (100*l/t).toFixed(1) + '%'; $('lmsg').textContent = `Loading the meaning model… ${(l/1048576).toFixed(1)} of ${(t/1048576).toFixed(1)} MB`; }
     }});
-    st.textContent = 'Model ready. Press Check meaning or Ctrl+Enter.';
-    $('run').disabled = false;
+    $('load').hidden = true; $('run').disabled = false;
     check();
   } catch (e) {
     console.error(e);
-    st.textContent = location.protocol==='file:' ? 'The model can’t load from a file opened directly. Open the page through its link, or serve this folder (python3 -m http.server) and open it from localhost.' : 'The meaning model failed to load: ' + (e.message||e);
+    $('lmsg').textContent = 'The meaning model didn’t load.';
+    $('lsub').textContent = location.protocol === 'file:' ? 'Opening the file directly doesn’t work. Open the page through its web address, or run python3 -m http.server in its folder and open it from localhost.' : 'Reload the page to try again. (' + (e.message || e) + ')';
   }
 }
-async function embed(list){ const o = await extract(list,{pooling:'mean',normalize:true}); return o.tolist(); }
+async function embed(list){ const out = []; for (let i = 0; i < list.length; i += 16) { const o = await extract(list.slice(i, i+16), { pooling: 'mean', normalize: true }); out.push(...o.tolist()); } return out; }
+function centroid(vs, ss){ const d = vs[0].length, c = new Array(d).fill(0); vs.forEach((v,i) => { const w = Math.max(3, wc(ss[i])); for (let k = 0; k < d; k++) c[k] += w*v[k]; }); const n = Math.hypot(...c) || 1; return c.map(x => x/n); }
 
 // ---------- comparison ----------
+let R = null; // last result: { base, issues, w, pSim, ab, ba, sa, sb }
 async function check(){
   const ta = A.value.trim(), tb = B.value.trim();
   if (!extract) return;
-  if (!ta || !tb) { st.textContent='Paste text in both boxes.'; return; }
-  $('run').disabled = true; st.textContent = 'Comparing…';
+  if (!ta || !tb) { R = null; show(); return; }
+  $('results').classList.add('busy'); $('run').disabled = true;
   try {
     const sa = splitS(ta), sb = splitS(tb);
-    const v = await embed([ta, tb, ...sa, ...sb]);
-    const pa=v[0], pb=v[1], va=v.slice(2,2+sa.length), vb=v.slice(2+sa.length);
-    const pSim = cos(pa,pb);
-    const best = (from,to) => from.map(x => { let bi=0,bs=-1; to.forEach((y,j)=>{ const c=cos(x,y); if(c>bs){bs=c;bi=j;} }); return [bi,bs]; });
-    const ab = best(va,vb), ba = best(vb,va);
-    const wavg = (ss,m) => { let w=0,s=0; ss.forEach((t,i)=>{ const k=Math.max(3,words(t).length); w+=k; s+=k*drift(m[i][1]); }); return w? s/w : 0; };
-    const dA = wavg(sa,ab), dB = wavg(sb,ba);
-    const base = 100*(0.35*drift(pSim) + 0.65*Math.max(dA,dB));
+    const v = await embed([...sa, ...sb]);
+    const va = v.slice(0, sa.length), vb = v.slice(sa.length);
+    const pSim = cos(centroid(va, sa), centroid(vb, sb));
+    const best = (from, to) => from.map(x => { let bi = 0, bs = -1; to.forEach((y,j) => { const c = cos(x,y); if (c > bs) { bs = c; bi = j; } }); return [bi, bs]; });
+    const ab = best(va, vb), ba = best(vb, va);
+    const wavg = (ss, m) => { let w = 0, s = 0; ss.forEach((t,i) => { const k = Math.max(3, wc(t)); w += k; s += k*drift(m[i][1]); }); return w ? s/w : 0; };
+    const base = 100*(0.3*drift(pSim) + 0.7*Math.max(wavg(sa, ab), wavg(sb, ba)));
 
-    // fact checks
-    const flags = []; const rowFlags = sa.map(()=>[]);
-    const add = (pts,html,minor,row,tag) => { flags.push({pts,html,minor}); if (row!=null && tag) rowFlags[row].push(tag); };
-    // numbers (whole text, multiset)
-    const na = nums(ta), nb = nums(tb), cnt = l => l.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{});
-    const ca = cnt(na), cb = cnt(nb);
-    const gone = Object.keys(ca).filter(k=>(ca[k]||0)>(cb[k]||0)), extra = Object.keys(cb).filter(k=>(cb[k]||0)>(ca[k]||0));
-    let numPts = 0;
-    gone.forEach(k=>{ const p=Math.min(10,30-numPts); numPts+=p; add(p,`Number <em>${esc(k)}</em> is in the original but not in the paraphrase.`,false); });
-    extra.forEach(k=>{ const p=Math.min(10,Math.max(0,30-numPts)); numPts+=p; add(p,`Number <em>${esc(k)}</em> appears only in the paraphrase.`,false); });
-    // per matched pair: negation, modality, quantifier, numbers
-    sa.forEach((s,i)=>{
-      const [j,sim] = ab[i], t = sb[j];
-      if (sim < 0.5) { add(0,`Not carried over: “${esc(s)}”`,false,i,'Missing'); return; }
-      if ((negCount(s)%2) !== (negCount(t)%2)) add(15,`A negation was added or removed: “${esc(s)}” → “${esc(t)}”`,false,i,'Negation');
-      const ma=modal(s), mb=modal(t);
-      if (ma!==mb && (ma||mb)) { const soft=!ma||!mb; add(soft?4:(ma==='required'||mb==='required'?10:6),`Requirement strength changed (<em>${ma||'plain statement'}</em> → <em>${mb||'plain statement'}</em>): “${esc(t)}”`,soft||(ma!=='required'&&mb!=='required'),i,'Must/may'); }
-      const qa=quant(s), qb=quant(t);
-      if (qa!==qb && qa && qb) add(6,`Scope changed (<em>${qa}</em> → <em>${qb}</em>): “${esc(t)}”`,true,i,'Scope');
-      const xa=nums(s).sort().join(), xb=nums(t).sort().join();
-      if (xa!==xb) rowFlags[i].push('Numbers');
+    const rowB = j => { const i = ab.findIndex(x => x[0] === j && x[1] >= 0.55); return i >= 0 ? 'r'+i : (ba[j][1] < 0.55 ? 'rb'+j : null); };
+    const rowA = f => { const i = sa.findIndex(f); return i >= 0 ? 'r'+i : null; };
+    const rowBy = f => { const j = sb.findIndex(f); return j >= 0 ? rowB(j) : null; };
+    const issues = [];
+    const add = (o) => { o.id = [o.kind, o.from, o.to].join('|'); if (!issues.some(x => x.id === o.id)) issues.push(o); };
+    const capped = cap => { let used = 0; return p => { const q = Math.max(0, Math.min(p, cap - used)); used += q; return q; }; };
+    const multi = l => l.reduce((m,x) => (m[x] = (m[x]||0)+1, m), {});
+
+    const cA = cites(ta), cB = cites(tb), citeCap = capped(36);
+    [...cA].filter(k => !cB.has(k)).forEach(k => add({ kind: 'Citation dropped', from: k, to: 'missing', pts: citeCap(12), row: rowA(s => cites(s).has(k)), note: 'Put the citation back on the claim it supports.' }));
+    [...cB].filter(k => !cA.has(k)).forEach(k => add({ kind: 'Citation added', from: 'none', to: k, pts: citeCap(8), row: rowBy(s => cites(s).has(k)), note: 'Check it supports this claim.' }));
+    const sA = multi(stats(ta)), sB = multi(stats(tb)), statCap = capped(36);
+    const sGone = Object.keys(sA).filter(k => (sA[k]||0) > (sB[k]||0)), sNew = Object.keys(sB).filter(k => (sB[k]||0) > (sA[k]||0));
+    sGone.forEach((k, n) => add({ kind: 'Statistic changed', from: k, to: sNew[n] || (sB[k] ? `${sB[k]} of ${sA[k]} times` : 'missing'), pts: statCap(12), row: rowA(s => stats(s).includes(k)) }));
+    sNew.slice(sGone.length).forEach(k => add({ kind: 'Statistic added', from: 'none', to: k, pts: statCap(8), row: rowBy(s => stats(s).includes(k)) }));
+    const nA = multi(nums(stripRefs(ta))), nB = multi(nums(stripRefs(tb))), numCap = capped(30);
+    Object.keys(nA).filter(k => (nA[k]||0) > (nB[k]||0)).forEach(k => add({ kind: 'Number changed', from: k, to: nB[k] ? `${nB[k]} of ${nA[k]} times` : 'missing', pts: numCap(10), row: rowA(s => nums(stripRefs(s)).includes(k)) }));
+    Object.keys(nB).filter(k => (nB[k]||0) > (nA[k]||0)).forEach(k => add({ kind: 'Number added', from: 'none', to: k, pts: numCap(10), row: rowBy(s => nums(stripRefs(s)).includes(k)) }));
+    const lowB = tb.toLowerCase(), stemsB = new Set(words(tb).map(w => w.slice(0,6))), termCap = capped(16);
+    for (const [phrase, run] of techTerms(ta)) {
+      if (lowB.includes(phrase)) continue;
+      const lost = run.filter(w => isTech(w) && !stemsB.has(w.toLowerCase().slice(0,6)));
+      if (lost.length) add({ kind: 'Term replaced', from: run.join(' '), to: 'missing ' + lost.join(', '), pts: termCap(4), minor: true, row: rowA(s => s.toLowerCase().includes(phrase)), note: 'Check the new wording means the same in your field.' });
+    }
+    const hedgeCap = capped(36), causeCap = capped(36);
+    sa.forEach((s, i) => {
+      const [j, sim] = ab[i], t = sb[j], row = 'r'+i;
+      if (sim < 0.55) { add({ kind: 'Sentence dropped', from: short(s, 90), to: 'not in the paraphrase', pts: 0, row }); return; }
+      const na = negw(s), nb = negw(t);
+      if (na.length % 2 !== nb.length % 2) add({ kind: 'Negation', from: na.join(', ') || 'no negation', to: nb.join(', ') || 'no negation', pts: 15, row, note: 'A “not” or “no” was added or removed.' });
+      const [ha, hwa] = hedge(s), [hb, hwb] = hedge(t);
+      if (ha !== hb) { const soft = !ha || !hb, gap = soft ? 0 : Math.abs(LEVEL[ha] - LEVEL[hb]);
+        add({ kind: 'Claim strength', from: hwa ? `${hwa} (${ha})` : 'plain statement', to: hwb ? `${hwb} (${hb})` : 'plain statement', pts: hedgeCap(soft ? 4 : gap > 1 ? 14 : 7), minor: soft, row }); }
+      const [ca, cwa] = cause(s), [cb, cwb] = cause(t);
+      if (ca !== cb && (ca || cb)) { const flip = (ca === 'association' && cb === 'causal') || (ca === 'causal' && cb === 'association');
+        add({ kind: 'Cause vs association', from: cwa ? `${cwa} (${ca})` : 'neither', to: cwb ? `${cwb} (${cb})` : 'neither', pts: causeCap(flip ? 14 : 5), minor: !flip, row, note: flip ? (cb === 'causal' ? 'An association now reads as cause and effect.' : 'A causal claim now reads as an association.') : '' }); }
+      const da = dirs(s), db = dirs(t);
+      if (da.join() !== db.join() && (da.length || db.length)) {
+        const same = da.length === db.length, setA = [...new Set(da)].sort().join(), setB = [...new Set(db)].sort().join();
+        if (same) add({ kind: 'Direction reversed', from: dirw(s).join(', '), to: dirw(t).join(', '), pts: 15, row });
+        else if (setA !== setB) add({ kind: 'Direction words', from: dirw(s).join(', ') || 'none', to: dirw(t).join(', ') || 'none', pts: 5, minor: true, row });
+      }
+      const [qa, qwa] = quant(s), [qb, qwb] = quant(t);
+      if (qa !== qb && (qa || qb)) add({ kind: 'Scope', from: qwa || 'unstated', to: qwb || 'unstated', pts: qa && qb ? 8 : 4, minor: !(qa && qb), row });
+      const moved = [...cites(s)].filter(k => !cites(t).has(k) && cB.has(k));
+      if (moved.length) add({ kind: 'Citation moved', from: moved.join(', '), to: 'on another sentence', pts: 4, minor: true, row });
     });
-    sb.forEach((t,j)=>{ if (ba[j][1] < 0.5) add(0,`New content not in the original: “${esc(t)}”`,false); });
-    // named terms / acronyms
-    const lb = tb.toLowerCase(); let tp = 0;
-    terms(ta).filter(x=>!lb.includes(x.toLowerCase())).forEach(x=>{ const p=Math.min(4,Math.max(0,12-tp)); tp+=p; add(p,`Term <em>${esc(x)}</em> from the original is not in the paraphrase.`,true); });
+    sb.forEach((t, j) => { if (ba[j][1] < 0.55) add({ kind: 'New content', from: 'not in the original', to: short(t, 90), pts: 0, row: 'rb'+j, note: 'The paraphrase adds a claim the original doesn’t make.' }); });
 
-    const factPts = flags.reduce((a,f)=>a+f.pts,0);
-    const pct = Math.min(100, Math.round(base + factPts));
-    render(pct, pSim, ab, ba, factPts, flags, sa, sb, rowFlags);
-    st.textContent = `Checked ${sa.length} original and ${sb.length} paraphrase sentences.`;
-  } catch(e){ console.error(e); st.textContent = 'Comparison failed: ' + (e.message||e); }
-  $('run').disabled = false;
+    R = { base, issues, w: wording(stripRefs(ta), stripRefs(tb)), pSim, ab, ba, sa, sb };
+    show();
+  } catch (e) { console.error(e); $('lmsg').textContent = 'The comparison failed: ' + (e.message || e); $('load').hidden = false; }
+  $('results').classList.remove('busy'); $('run').disabled = false;
 }
 
-function render(pct, pSim, ab, ba, factPts, flags, sa, sb, rowFlags){
-  const b = band(pct);
-  $('pct').innerHTML = pct + '<small>%</small>';
-  $('ptr').style.left = pct + '%';
-  const vd = $('vd'); vd.className = 'verdict ' + b;
-  vd.textContent = b==='ok' ? 'Meaning kept' : b==='warn' ? 'Small shift: check the flagged lines' : 'Meaning changed';
-  $('vs').textContent = b==='ok' ? 'The paraphrase says the same thing in different words.' : b==='warn' ? 'Mostly the same, but something was softened, dropped or reworded enough to matter.' : 'The paraphrase no longer says the same thing. Fix the items below before using it.';
-  const kept = m => Math.round(100*m.filter(x=>x[1]>=0.75).length/Math.max(1,m.length));
-  $('p1').textContent = Math.round(pSim*100)+'%';
-  $('p2').textContent = kept(ab)+'%';
-  $('p3').textContent = kept(ba)+'%';
-  $('p4').textContent = '+'+factPts;
-  const order = flags.slice().sort((x,y)=>(x.minor-y.minor)||(y.pts-x.pts));
-  $('flags').innerHTML = order.length ? order.map(f=>`<li class="${f.minor?'minor':''}">${f.pts?`<span class="pts">+${f.pts}</span>`:''}${f.html}</li>`).join('') : '<li class="none" style="border-left-color:var(--ok)">No changed numbers, negations, requirement words or missing terms found.</li>';
-  $('rows').innerHTML = sa.map((s,i)=>{ const [j,sim]=ab[i], d=Math.round(100*drift(sim)), cls=band(d);
-    return `<tr><td>${hl(s)}</td><td>${sim<0.5?'<span class="none">No matching sentence</span>':hl(sb[j])}</td><td class="n ${cls}">${d}%</td><td>${rowFlags[i].map(t=>`<span class="tag hot">${t}</span>`).join('')}</td></tr>`; }).join('')
-    + sb.map((t,j)=>ba[j][1]<0.5?`<tr><td><span class="none">Not in original</span></td><td>${hl(t)}</td><td class="n bad">${Math.round(100*drift(ba[j][1]))}%</td><td><span class="tag hot">Added</span></td></tr>`:'').join('');
+// ---------- rendering ----------
+function show(){
+  const has = !!R;
+  $('res').hidden = !has; $('emp').hidden = has || !extract; $('cmp').hidden = !has;
+  if (!has) { $('dock').classList.remove('on'); return; }
+  const open = R.issues.filter(x => !ignored.has(x.id)), ign = R.issues.filter(x => ignored.has(x.id));
+  const must = open.filter(x => !x.minor), rev = open.filter(x => x.minor);
+  const pct = Math.min(100, Math.round(R.base + open.reduce((a,x) => a + x.pts, 0)));
+  const b = mband(pct), w = R.w;
+  $('pct').textContent = pct + '%'; $('pct').className = b; $('ptr').style.left = pct + '%';
+  $('vd').textContent = b === 'ok' ? 'Meaning kept' : b === 'warn' ? 'Small shift' : 'Meaning changed'; $('vd').className = 'gv ' + b;
+  $('wpct').textContent = w.pct + '%'; $('wptr').style.left = w.pct + '%';
+  $('wvd').textContent = w.pct >= 60 ? 'Reworded' : w.pct >= 30 ? 'Partly reworded' : 'Too close'; $('wvd').className = 'gv ' + (w.pct >= 60 ? 'ok' : w.pct >= 30 ? '' : 'warn');
+  $('sum').textContent = b === 'bad' ? 'The meaning changed. Fix the issues below before you use it.'
+    : b === 'warn' ? (must.length ? 'Close, but fix the must-fix issues first.' : 'Close. Review the flagged changes.')
+    : (w.pct >= 60 ? 'Faithful and well reworded.' : w.pct >= 30 ? 'Faithful, partly reworded.' : 'Faithful, but almost the original wording: quote and cite it, or reword it further.');
+  $('tally').innerHTML = open.length ? `<b class="bad">${must.length}</b> must fix · <b class="warn">${rev.length}</b> to review${ign.length ? ` · ${ign.length} ignored` : ''}` : `No open issues${ign.length ? ` · ${ign.length} ignored` : ''}`;
+  const card = x => `<li><div class="it"><b>${esc(x.kind)}</b><span>${x.pts ? '+' + x.pts : ''}</span></div>
+    <div class="ch"><s>${esc(x.from)}</s><span class="arr">→</span><span class="${/^(missing|not in|on another|no negation|none|plain|neither|unstated)/.test(x.to) ? 'gone' : 'to'}">${esc(x.to)}</span></div>
+    ${x.note ? `<p class="nt">${esc(x.note)}</p>` : ''}
+    <div class="acts">${x.row ? `<button class="sm" data-show="${x.row}">Show sentence</button>` : ''}<button class="sm" data-ign="${esc(x.id)}">${ignored.has(x.id) ? 'Restore' : 'Ignore'}</button></div></li>`;
+  $('lists').innerHTML = (must.length ? `<h3>Must fix</h3><ul class="iss">${must.map(card).join('')}</ul>` : '')
+    + (rev.length ? `<h3>Review</h3><ul class="iss rev">${rev.map(card).join('')}</ul>` : '')
+    + (!open.length ? '<p class="empty" style="margin-top:12px">No changes found in claim strength, causation, direction, statistics, numbers, citations, terms, negation or scope.</p>' : '')
+    + (ign.length ? `<details class="more"><summary>Ignored (${ign.length})</summary><ul class="iss ign">${ign.map(card).join('')}</ul></details>` : '');
+  const kept = m => Math.round(100 * m.filter(x => x[1] >= 0.75).length / Math.max(1, m.length));
+  $('p1').textContent = Math.max(0, Math.round(R.pSim*100)) + '%'; $('p2').textContent = kept(R.ab) + '%'; $('p3').textContent = kept(R.ba) + '%'; $('p5').textContent = w.run + ' words';
+  const tagsFor = id => open.filter(x => x.row === id).map(x => `<span class="tag ${x.minor ? 'r' : 'm'}">${esc(x.kind)}</span>`).join('');
+  $('rows').innerHTML = R.sa.map((s, i) => { const [j, sim] = R.ab[i], d = Math.round(100*drift(sim));
+      if (sim < 0.55) return `<tr id="r${i}"><td><del>${esc(s)}</del></td><td class="empty">No matching sentence</td><td class="n bad">${d}%</td><td>${tagsFor('r'+i)}</td></tr>`;
+      const [x, y] = diff(s, R.sb[j]);
+      return `<tr id="r${i}"><td>${x}</td><td>${y}</td><td class="n ${mband(d)}">${d}%</td><td>${tagsFor('r'+i)}</td></tr>`; }).join('')
+    + R.sb.map((t, j) => R.ba[j][1] < 0.55 ? `<tr id="rb${j}"><td class="empty">Not in the original</td><td><ins>${esc(t)}</ins></td><td class="n bad">${Math.round(100*drift(R.ba[j][1]))}%</td><td>${tagsFor('rb'+j)}</td></tr>` : '').join('');
+  $('dockt').textContent = `Meaning ${pct}% · Wording ${w.pct}% · ${must.length} must fix`;
+  dockVis();
 }
 
-// ---------- UI ----------
-const counts = () => { for (const [t,c] of [[A,'ca'],[B,'cb']]) { const w=words(t.value).length; $(c).textContent = `${w} words · ${splitS(t.value).length} sentences`; } };
+function report(){
+  if (!R) return '';
+  const open = R.issues.filter(x => !ignored.has(x.id)), ign = R.issues.filter(x => ignored.has(x.id));
+  const line = x => `- ${x.kind}: ${x.from} → ${x.to}`;
+  const must = open.filter(x => !x.minor), rev = open.filter(x => x.minor);
+  return [`Paraphrase meaning check, ${today()}`, `Meaning changed: ${$('pct').textContent} (${$('vd').textContent})`, `Wording changed: ${$('wpct').textContent} (${$('wvd').textContent}); longest run copied word for word: ${R.w.run} words`, '',
+    `Must fix (${must.length})`, ...(must.length ? must.map(line) : ['- none']), '', `Review (${rev.length})`, ...(rev.length ? rev.map(line) : ['- none']),
+    ...(ign.length ? ['', `Ignored (${ign.length})`, ...ign.map(line)] : []), '', 'Scores are estimates from a sentence model and rule checks; read the flagged sentences before relying on them.'].join('\n');
+}
+
+// ---------- events ----------
+const counts = () => { for (const [t, c] of [[A,'ca'],[B,'cb']]) { const n = wc(t.value); $(c).textContent = n ? `${n} words · ${splitS(t.value).length} sentences` : ''; } $('exnote').hidden = !isExample; };
 let timer;
-const changed = () => { counts(); $('exnote').hidden = true; clearTimeout(timer); timer = setTimeout(check, 900); };
+const changed = () => { isExample = false; counts(); save(); clearTimeout(timer); timer = setTimeout(check, 800); };
 A.addEventListener('input', changed); B.addEventListener('input', changed);
 $('run').addEventListener('click', check);
-document.addEventListener('keydown', e => { if ((e.ctrlKey||e.metaKey) && e.key==='Enter') check(); });
-$('swap').addEventListener('click', ()=>{ [A.value,B.value]=[B.value,A.value]; counts(); check(); });
-$('clear').addEventListener('click', ()=>{ A.value=B.value=''; counts(); A.focus(); });
-const ex = k => { [A.value,B.value]=EX[k]; counts(); $('exnote').hidden=false; check(); };
-$('ex1').addEventListener('click', ()=>ex('changed'));
-$('ex2').addEventListener('click', ()=>ex('faithful'));
-if (!A.value && !B.value) { [A.value,B.value]=EX.changed; }
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') check(); if (e.key === 'Escape') $('exm').open = false; });
+$('swap').addEventListener('click', () => { [A.value, B.value] = [B.value, A.value]; counts(); save(); check(); });
+$('clear').addEventListener('click', () => { A.value = B.value = ''; ignored.clear(); isExample = false; counts(); try { localStorage.removeItem(KEY); } catch {} R = null; show(); A.focus(); });
+const ex = k => { [A.value, B.value] = EX[k]; isExample = true; $('exm').open = false; counts(); save(); check(); };
+$('ex1').addEventListener('click', () => ex('distorted'));
+$('ex2').addEventListener('click', () => ex('faithful'));
+document.addEventListener('click', e => { if (!$('exm').contains(e.target)) $('exm').open = false; });
+$('lists').addEventListener('click', e => {
+  const s = e.target.closest('[data-show]'), g = e.target.closest('[data-ign]');
+  if (s) { const tr = $(s.dataset.show); if (tr) { tr.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); tr.classList.add('flash'); setTimeout(() => tr.classList.remove('flash'), 1800); } }
+  if (g) { const id = g.dataset.ign; ignored.has(id) ? ignored.delete(id) : ignored.add(id); save(); show(); }
+});
+$('copy').addEventListener('click', async () => {
+  const txt = report(), btn = $('copy');
+  try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied'; }
+  catch { const t = document.createElement('textarea'); t.value = txt; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); btn.textContent = ok ? 'Copied' : 'Copy failed'; }
+  setTimeout(() => btn.textContent = 'Copy report', 1600);
+});
+let panelSeen = true;
+const dockVis = () => $('dock').classList.toggle('on', !!R && !panelSeen);
+const io = new IntersectionObserver(es => { panelSeen = es[0].isIntersecting; dockVis(); });
+io.observe($('results'));
+
 counts();
 load();
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
