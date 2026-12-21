@@ -215,12 +215,26 @@ async function getEngine(){
   if (!adapter) throw Object.assign(new Error('nogpu'), { nogpu: true });
   const id = $('model').value + (adapter.features.has('shader-f16') ? '-q4f16_1-MLC' : '-q4f32_1-MLC');
   if (engine && engineId === id) return engine;
-  $('load').hidden = false; $('lmsg').textContent = 'Preparing the AI model…'; $('lbar').style.width = '0';
+  $('load').hidden = false; $('lmsg').textContent = 'Preparing the AI model…'; $('lbar').style.width = '0'; $('lsub').textContent = 'The first time takes a few minutes, depending on your connection. Later visits start in seconds.';
   const webllm = await import(WEBLLM);
-  const cb = r => { $('lbar').style.width = Math.round(100 * (r.progress || 0)) + '%'; $('lmsg').textContent = (r.progress || 0) < 1 ? `Downloading the AI model… ${Math.round(100 * (r.progress || 0))}%` : 'Starting the AI model…'; };
-  if (engine) { engine.setInitProgressCallback?.(cb); await engine.reload(id); }
-  else engine = await webllm.CreateMLCEngine(id, { initProgressCallback: cb });
-  engineId = id; $('load').hidden = true;
+  const t0 = Date.now(); let last = '';
+  const tick = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); $('lsub').textContent = `${last ? last + ' · ' : ''}${Math.floor(sec / 60)} min ${sec % 60} s so far. The bar moves each time a piece of about 30 MB finishes.`; }, 1000);
+  const cb = r => { if (r.text) last = r.text.replace(/\.$/, ''); $('lbar').style.width = Math.round(100 * (r.progress || 0)) + '%'; $('lmsg').textContent = (r.progress || 0) < 1 ? `Downloading the AI model… ${Math.round(100 * (r.progress || 0))}%` : 'Starting the AI model…'; };
+  // IndexedDB storage: the default Cache API store fails a whole file on any network hiccup.
+  const appConfig = { ...webllm.prebuiltAppConfig, cacheBackend: 'indexeddb' };
+  for (let attempt = 1; ; attempt++) {
+    try {
+      if (engine) { engine.setInitProgressCallback?.(cb); await engine.reload(id); }
+      else engine = await webllm.CreateMLCEngine(id, { initProgressCallback: cb, appConfig });
+      break;
+    } catch (e) {
+      const net = /network|fetch|load failed|cache/i.test(e.message || '');
+      if (!net || attempt >= 3) { clearInterval(tick); throw Object.assign(e, { net }); }
+      $('lmsg').textContent = `The download was interrupted. Retrying (${attempt + 1} of 3)…`;
+      await new Promise(r => setTimeout(r, 2000 * attempt));
+    }
+  }
+  clearInterval(tick); engineId = id; $('load').hidden = true;
   return engine;
 }
 
@@ -273,6 +287,7 @@ Rules:
     const box = document.createElement('div');
     box.innerHTML = e.nogpu
       ? `<p class="sum">This browser can’t run the AI model.</p><p class="nt">It needs WebGPU: use a recent Chrome or Edge on a desktop or laptop. You can still use the <a href="../paraphrase-check/">meaning check</a> here to test a paraphrase from another tool.</p>`
+      : e.net ? `<p class="sum">The model download keeps failing.</p><p class="nt">The connection dropped while downloading the AI model from Hugging Face. Click Paraphrase again: parts that finished are kept, so it continues where it stopped. On a work or university network, a firewall may block huggingface.co or hf.co; try another network. The faster model is a smaller download.</p>`
       : `<p class="sum">Something went wrong.</p><p class="nt">${esc(e.message || String(e))}. Reload the page and try again; if it keeps happening, try the faster model.</p>`;
     $('cards').append(box);
   }
